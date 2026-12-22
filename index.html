@@ -1,0 +1,159 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#183e32">
+  <meta name="description" content="A private personal planning and execution system.">
+  <title>My 2027 Planner</title>
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+  <div class="app-shell">
+    <header class="topbar">
+      <a class="brand" href="#" aria-label="My 2027 Planner home">
+        <span class="brand-mark">S</span>
+        <span><strong>MY 2027 PLANNER</strong><small>Live intentionally.</small></span>
+      </a>
+      <button id="backupBtn" class="icon-button" title="Backup and restore" aria-label="Backup and restore">⇧</button>
+    </header>
+
+    <main>
+      <section id="view-today" class="view active">
+        <div class="eyebrow" id="todayDate"></div>
+        <div class="date-navigation" aria-label="Choose a planning date">
+          <button id="previousDay" class="date-arrow" type="button" aria-label="Previous day">←</button>
+          <input id="selectedDate" type="date" aria-label="Planning date">
+          <button id="nextDay" class="date-arrow" type="button" aria-label="Next day">→</button>
+          <button id="jumpToday" class="text-button" type="button">Today</button>
+        </div>
+        <div class="hero">
+          <div>
+            <p class="eyebrow light">YOUR DAILY COMMAND CENTRE</p>
+            <h1>Make today<br><em>count.</em></h1>
+            <p class="hero-copy">Put first things first. Then give them your attention.</p>
+          </div>
+          <div class="hero-symbol">✳</div>
+        </div>
+
+        <section class="panel">
+          <div class="section-heading"><div><p class="eyebrow">MORNING ALIGNMENT</p><h2>Set your direction</h2></div><span class="step-tag">01</span></div>
+          <label>Today's intention<textarea id="intention" rows="2" placeholder="How do I want to show up today?"></textarea></label>
+          <label>What must I avoid today?<input id="avoid" placeholder="e.g. scrolling before my priorities are done"></label>
+          <button class="text-button" id="saveAlignment">Save alignment</button>
+        </section>
+
+        <section class="panel">
+          <div class="section-heading"><div><p class="eyebrow">THE BIG THREE</p><h2>Important outcomes</h2></div><span class="step-tag">02</span></div>
+          <p class="muted small">Choose three meaningful outcomes. Tasks are actions; outcomes describe what needs to be true by the end of the day.</p>
+          <div id="bigThree" class="big-three"></div>
+        </section>
+
+        <section class="panel">
+          <div class="section-heading"><div><p class="eyebrow">EXECUTION</p><h2>Tasks & next actions</h2></div><span class="step-tag">03</span></div>
+          <form id="taskForm" class="inline-form">
+            <input id="taskInput" required maxlength="120" placeholder="Add a task…">
+            <select id="taskRole" aria-label="Life role">
+              <option value="Personal">Personal</option><option value="Spiritual">Spiritual</option><option value="Professional">Professional</option><option value="Church">Church</option><option value="Family">Family</option><option value="Finance">Finance</option><option value="Wellbeing">Wellbeing</option>
+            </select>
+            <button class="primary-button" type="submit">Add</button>
+          </form>
+          <div id="taskList" class="task-list"></div>
+        </section>
+
+        <section class="panel">
+          <div class="section-heading"><div><p class="eyebrow">EVENING REVIEW</p><h2>Close the day well</h2></div><span class="step-tag">04</span></div>
+          <label>What went well?<textarea id="reviewWin" rows="2" placeholder="Record progress, however small."></textarea></label>
+          <label>What did I postpone, and why?<textarea id="reviewMiss" rows="2" placeholder="Be honest. Look for the cause, not an excuse."></textarea></label>
+          <label>What will I carry into tomorrow?<textarea id="reviewLearn" rows="2" placeholder="One lesson or adjustment."></textarea></label>
+          <button class="text-button" id="saveReview">Save evening review</button>
+        </section>
+      </section>
+
+      <section id="view-week" class="view">
+        <div class="page-intro"><p class="eyebrow">WEEKLY PLANNING</p><h1>Protect your<br><em>Big Rocks.</em></h1><p class="muted">Plan the week around your roles and quarterly priorities—not around whatever happens to shout loudest.</p></div>
+        <section class="panel">
+          <div class="section-heading"><div><p class="eyebrow">WEEK OF <span id="weekRange"></span></p><h2>Role-based priorities</h2></div></div>
+          <div id="weeklyRoles"></div>
+          <button class="text-button" id="saveWeek">Save weekly priorities</button>
+        </section>
+        <section class="panel">
+          <p class="eyebrow">WEEKLY REVIEW</p><h2>Tell the truth about the week</h2>
+          <label>What mattered most?<textarea id="weekWin" rows="2"></textarea></label>
+          <label>What needs to change next week?<textarea id="weekChange" rows="2"></textarea></label>
+          <button class="text-button" id="saveWeekReview">Save review</button>
+        </section>
+      </section>
+
+      <section id="view-quarter" class="view">
+        <div class="page-intro"><p class="eyebrow">90-DAY EXECUTION</p><h1>Think in<br><em>quarters.</em></h1><p class="muted">Choose a clear outcome, define the evidence of success, then work backwards into milestones.</p></div>
+        <div id="quarterCards" class="quarter-grid"></div>
+        <section class="panel">
+          <p class="eyebrow">QUARTERLY OBJECTIVE</p><h2 id="quarterEditorTitle">Shape your quarter</h2>
+          <form id="quarterForm">
+            <input type="hidden" id="quarterId">
+            <label>Quarter theme<input id="quarterTheme" placeholder="e.g. Foundation"></label>
+            <label>Primary objective<textarea id="quarterGoal" rows="2" placeholder="What important result will you pursue?"></textarea></label>
+            <label>How will you measure success?<textarea id="quarterMeasure" rows="2" placeholder="Use evidence, numbers or a clear finish line."></textarea></label>
+            <label>Lead measures<textarea id="quarterLead" rows="2" placeholder="Weekly behaviours within your control."></textarea></label>
+            <label>Milestones<textarea id="quarterMilestones" rows="3" placeholder="Month 1: …&#10;Month 2: …&#10;Month 3: …"></textarea></label>
+            <button class="primary-button" type="submit">Save quarter</button>
+          </form>
+        </section>
+      </section>
+
+      <section id="view-progress" class="view">
+        <div class="page-intro"><p class="eyebrow">CONSISTENCY & EVIDENCE</p><h1>Measure what<br><em>you practise.</em></h1><p class="muted">A missed day is information, not a verdict. Resume, review the cause and adjust.</p></div>
+        <section class="panel"><div class="section-heading"><div><p class="eyebrow">HABIT TRACKER</p><h2>Your practices</h2></div></div>
+          <form id="habitForm" class="inline-form"><input id="habitInput" required placeholder="Add a habit…"><button class="primary-button">Add</button></form>
+          <div id="habitList"></div>
+        </section>
+        <section class="panel"><p class="eyebrow">TODAY'S SCORE</p><h2 id="progressSummary">Start with one honest action.</h2><div class="progress-track"><div id="progressBar"></div></div><p class="muted small" id="progressDetail"></p></section>
+      </section>
+
+      <section id="view-journal" class="view">
+        <div class="page-intro"><p class="eyebrow">THINK • LEARN • ADJUST</p><h1>Make room<br>to <em>reflect.</em></h1><p class="muted">Capture what happened, what you thought, and what you want to do differently.</p></div>
+        <section class="panel">
+          <label>Entry type<select id="journalType"><option>Daily reflection</option><option>Decision journal</option><option>Quarterly reflection</option></select></label>
+          <label>Title<input id="journalTitle" placeholder="A thought worth keeping"></label>
+          <label>Your entry<textarea id="journalBody" rows="7" placeholder="Write freely…"></textarea></label>
+          <button class="primary-button" id="saveJournal">Save entry</button>
+        </section>
+        <section class="panel"><p class="eyebrow">YOUR RECORD</p><h2>Previous entries</h2><div id="journalList"></div></section>
+      </section>
+
+      <section id="view-compass" class="view">
+        <div class="page-intro"><p class="eyebrow">PERSONAL CONSTITUTION</p><h1>Remember<br>your <em>why.</em></h1><p class="muted">Your plans should serve your values. Keep your mission visible.</p></div>
+        <section class="panel">
+          <label>Personal mission<textarea id="mission" rows="4" placeholder="What kind of life are you committed to building?"></textarea></label>
+          <label>Core values<textarea id="values" rows="3" placeholder="Integrity, faith, stewardship…"></textarea></label>
+          <label>Long-term vision<textarea id="vision" rows="4" placeholder="What do you want your life and contribution to look like?"></textarea></label>
+          <button class="primary-button" id="saveCompass">Save my compass</button>
+        </section>
+        <section class="panel"><p class="eyebrow">COVey-INSPIRED CHECK</p><h2>Is this a priority or just noise?</h2><p class="muted">Before accepting a commitment, ask whether it is important, whether it aligns with your roles, and what you would have to stop doing to make room for it.</p></section>
+      </section>
+    </main>
+
+    <nav class="bottom-nav" aria-label="Main navigation">
+      <button class="nav-item selected" data-view="today"><span>◷</span>Today</button>
+      <button class="nav-item" data-view="week"><span>▦</span>Week</button>
+      <button class="nav-item" data-view="quarter"><span>◎</span>Quarters</button>
+      <button class="nav-item" data-view="progress"><span>↗</span>Progress</button>
+      <button class="nav-item" data-view="journal"><span>✎</span>Journal</button>
+      <button class="nav-item" data-view="compass"><span>⌖</span>Compass</button>
+    </nav>
+  </div>
+
+  <dialog id="backupDialog">
+    <div class="dialog-head"><h2>Data & backup</h2><button id="closeDialog" class="icon-button">×</button></div>
+    <p class="muted small">Your information is stored in this browser on this device. Export backups regularly. Clearing browser data may erase your planner.</p>
+    <button id="exportBtn" class="primary-button full">Export backup file</button>
+    <label class="file-label">Restore from backup<input id="importFile" type="file" accept="application/json"></label>
+    <button id="clearBtn" class="danger-button full">Delete all app data</button>
+  </dialog>
+  <div id="toast" role="status" aria-live="polite"></div>
+  <script src="app.js"></script>
+</body>
+</html>

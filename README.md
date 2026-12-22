@@ -1,0 +1,31 @@
+# The Steward — 2027 Planner
+
+A lightweight, installable daily planner for phone and desktop. It is inspired by the ideas of defining your direction, planning by life roles, protecting important work, and reflecting regularly.
+
+## Plan with it
+
+- **Today:** set an intention, choose three important outcomes, capture tasks, and close with an evening review. Use the date controls to plan ahead or revisit another day.
+- **Week:** set role-based priorities and review the week. Each week has its own saved plan.
+- **Quarters:** shape four 90-day goals with a theme, clear evidence of success, lead measures, and milestones.
+- **Progress:** track repeatable daily practices without treating missed days as a verdict.
+- **Journal:** keep daily reflections, decision notes, and quarterly reflections.
+- **Compass:** keep your mission, values, and long-term vision visible.
+
+## Run and install
+
+The app is static and needs no build step. Publish the contents of this folder at the root of a static HTTPS site. For GitHub Pages, enable **Settings → Pages → Deploy from a branch**, select the default branch and `/ (root)`, and wait for the published URL.
+
+- **Android:** open the HTTPS URL in Chrome and choose **Install app** or **Add to Home screen**.
+- **iPhone:** open the HTTPS URL in Safari, tap **Share**, then **Add to Home Screen**.
+
+The app shell is cached for offline use after the first visit. Some browser install features require HTTPS.
+
+## Privacy and backups
+
+Planner entries are saved in local storage on this device and are not sent to a server or synced between devices. Use the backup button to export a JSON file regularly. Restoring a backup replaces the planner data on this device. Clearing browser/site data may erase the planner.
+
+## Notes
+
+- The four quarter themes are starting prompts; edit them to suit your goals.
+- Dates and weekly plans are saved independently, so you can plan for future days and revisit earlier weeks.
+- There are no accounts, cloud sync, calendar integrations, or notifications.
