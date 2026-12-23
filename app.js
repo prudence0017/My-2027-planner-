@@ -23,6 +23,10 @@ function dateKey(date) {
   return `${year}-${month}-${day}`;
 }
 
+function isDateKey(value) {
+  return typeof value === "string" && /^\d{4}-\d{2}-\d{2}$/.test(value);
+}
+
 function dateFromKey(key) {
   const [year, month, day] = key.split("-").map(Number);
   return new Date(year, month - 1, day);
@@ -218,6 +222,7 @@ function renderToday() {
   });
 
   const allTasks = data.tasks.filter((task) => task.date === selectedDate);
+  renderCarryovers();
   const counts = {
     todo: allTasks.filter((task) => task.status === "todo").length,
     doing: allTasks.filter((task) => task.status === "in-progress").length,
@@ -323,6 +328,61 @@ function renderDateStrip() {
       taskFilter = "todo";
       renderToday();
       renderWeek();
+    });
+  });
+}
+
+function renderCarryovers() {
+  const carryovers = data.tasks
+    .filter((task) => isDateKey(task.date) && task.date < selectedDate && task.status !== "done")
+    .sort((a, b) => b.date.localeCompare(a.date) || (a.dueTime || "").localeCompare(b.dueTime || ""));
+  el("carryoverPanel").hidden = carryovers.length === 0;
+  el("carryoverCount").textContent = String(carryovers.length);
+  el("carryoverMore").hidden = carryovers.length <= 5;
+  el("carryoverMore").textContent = carryovers.length > 5
+    ? `Showing the 5 most recent. Search to find the other ${carryovers.length - 5}.`
+    : "";
+  el("carryoverList").innerHTML = carryovers.slice(0, 5).map((task) => `
+    <div class="carryover-row">
+      <div><strong>${escapeHtml(task.text)}</strong><small>${escapeHtml(dateFromKey(task.date).toLocaleDateString(undefined, { month: "short", day: "numeric" }))}</small></div>
+      <button class="text-button" type="button" data-carryover="${escapeHtml(task.id)}">Move here</button>
+    </div>`).join("");
+  document.querySelectorAll("[data-carryover]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const task = data.tasks.find((item) => item.id === button.dataset.carryover);
+      if (!task || task.status === "done") return;
+      const previousDate = task.date;
+      task.date = selectedDate;
+      if (data.days[previousDate]) data.days[previousDate].schedule = null;
+      day().schedule = null;
+      if (persist()) {
+        renderToday();
+        toast("Moved to this day");
+      }
+    });
+  });
+}
+
+function renderTaskSearch() {
+  const query = el("taskSearch").value.trim().toLocaleLowerCase();
+  const matches = query ? data.tasks.filter((task) => isDateKey(task.date) && [
+    task.text, task.description, task.project, task.role,
+    ...(Array.isArray(task.tags) ? task.tags : [])
+  ].some((value) => String(value || "").toLocaleLowerCase().includes(query)))
+    .sort((a, b) => b.date.localeCompare(a.date) || (a.dueTime || "").localeCompare(b.dueTime || ""))
+    .slice(0, 30) : [];
+  el("taskSearchResults").innerHTML = !query ? '<p class="muted small">Search across every day, including task details.</p>'
+    : matches.length ? matches.map((task) => `
+      <button class="task-search-result" type="button" data-open-task-date="${escapeHtml(task.date)}">
+        <span><strong>${escapeHtml(task.text)}</strong><small>${escapeHtml(dateFromKey(task.date).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric" }))}${task.project ? ` · ${escapeHtml(task.project)}` : ""}</small></span>
+        <span class="task-search-status ${task.status === "done" ? "is-done" : ""}">${task.status === "done" ? "Done" : task.status === "in-progress" ? "In progress" : "To do"}</span>
+      </button>`).join("")
+      : '<p class="muted small">No matching tasks yet.</p>';
+  document.querySelectorAll("[data-open-task-date]").forEach((button) => {
+    button.addEventListener("click", () => {
+      selectedDate = button.dataset.openTaskDate;
+      taskFilter = "all";
+      showView("today");
     });
   });
 }
@@ -558,6 +618,96 @@ function renderWeek() {
   renderWeeklyReview(currentWeek);
 }
 
+function escapeCalendarText(value) {
+  return String(value || "")
+    .replace(/\\/g, "\\\\")
+    .replace(/\r\n|\r|\n/g, "\\n")
+    .replace(/,/g, "\\,")
+    .replace(/;/g, "\\;");
+}
+
+function foldCalendarLine(line) {
+  const encoder = new TextEncoder();
+  const parts = [];
+  let part = "";
+  let bytes = 0;
+  for (const character of line) {
+    const characterBytes = encoder.encode(character).length;
+    if (bytes + characterBytes > 75) {
+      parts.push(part);
+      part = ` ${character}`;
+      bytes = characterBytes + 1;
+    } else {
+      part += character;
+      bytes += characterBytes;
+    }
+  }
+  parts.push(part);
+  return parts.join("\r\n");
+}
+
+function calendarDate(date) {
+  return `${date.getFullYear()}${String(date.getMonth() + 1).padStart(2, "0")}${String(date.getDate()).padStart(2, "0")}`;
+}
+
+function exportWeekCalendar() {
+  const startKey = weekKey(selectedDate);
+  const endDate = dateFromKey(startKey);
+  endDate.setDate(endDate.getDate() + 6);
+  const endKey = dateKey(endDate);
+  const tasks = data.tasks.filter((task) =>
+    isDateKey(task.date) && task.date >= startKey && task.date <= endKey && task.status !== "done"
+  );
+  if (!tasks.length) {
+    toast("No unfinished tasks to export this week");
+    return;
+  }
+
+  const stamp = new Date().toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
+  const events = tasks.map((task) => {
+    const uid = `${encodeURIComponent(String(task.id || createId()))}@my-2027-planner`;
+    const lines = [
+      "BEGIN:VEVENT",
+      `UID:${uid}`,
+      `DTSTAMP:${stamp}`,
+      `SUMMARY:${escapeCalendarText(task.text)}`
+    ];
+    if (task.dueTime) {
+      const start = dateFromKey(task.date);
+      const [hours, minutes] = task.dueTime.split(":").map(Number);
+      start.setHours(hours, minutes, 0, 0);
+      const finish = new Date(start.getTime() + (Number(task.duration) || 45) * 60000);
+      lines.push(`DTSTART:${calendarDate(start)}T${String(start.getHours()).padStart(2, "0")}${String(start.getMinutes()).padStart(2, "0")}00`);
+      lines.push(`DTEND:${calendarDate(finish)}T${String(finish.getHours()).padStart(2, "0")}${String(finish.getMinutes()).padStart(2, "0")}00`);
+    } else {
+      const start = dateFromKey(task.date);
+      const finish = new Date(start);
+      finish.setDate(finish.getDate() + 1);
+      lines.push(`DTSTART;VALUE=DATE:${calendarDate(start)}`);
+      lines.push(`DTEND;VALUE=DATE:${calendarDate(finish)}`);
+    }
+    const description = [task.description, task.project && `Project: ${task.project}`]
+      .filter(Boolean)
+      .join("\n");
+    if (description) lines.push(`DESCRIPTION:${escapeCalendarText(description)}`);
+    lines.push("END:VEVENT");
+    return lines.map(foldCalendarLine).join("\r\n");
+  });
+  const calendar = [
+    "BEGIN:VCALENDAR",
+    "VERSION:2.0",
+    "PRODID:-//My 2027 Planner//Calendar Export//EN",
+    "CALSCALE:GREGORIAN"
+  ].map(foldCalendarLine).concat(events, foldCalendarLine("END:VCALENDAR")).join("\r\n");
+  const url = URL.createObjectURL(new Blob([calendar], { type: "text/calendar;charset=utf-8" }));
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = `planner-week-${startKey}.ics`;
+  link.click();
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  toast(`${tasks.length} ${tasks.length === 1 ? "task" : "tasks"} exported`);
+}
+
 function renderWeeklyReview(week) {
   const result = el("weeklyReviewResult");
   if (!week.top3.length) {
@@ -674,7 +824,7 @@ const renderers = {
   progress: renderProgress,
   journal: renderJournal,
   compass: renderCompass,
-  more: () => {}
+  more: renderTaskSearch
 };
 
 function showView(name) {
@@ -772,6 +922,7 @@ el("viewAllTasks").addEventListener("click", () => {
 });
 el("closeTaskDialog").addEventListener("click", () => el("taskDialog").close());
 el("openBackupFromMore").addEventListener("click", () => el("backupDialog").showModal());
+el("taskSearch").addEventListener("input", renderTaskSearch);
 function paintFocusClock() {
   const minutes = Math.floor(focusSeconds / 60);
   const seconds = focusSeconds % 60;
@@ -872,6 +1023,7 @@ el("saveWeekReview").addEventListener("click", () => {
     toast(currentWeek.top3.length ? "Your next-week priorities are ready" : "Review saved. Add a next-week priority when you're ready.");
   }
 });
+el("exportCalendar").addEventListener("click", exportWeekCalendar);
 el("quarterForm").addEventListener("submit", (event) => {
   event.preventDefault();
   const quarter = data.quarters.find((item) => item.id === selectedQuarter);

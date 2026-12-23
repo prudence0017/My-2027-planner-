@@ -146,6 +146,19 @@ input::placeholder, textarea::placeholder { color: #a4aaa2; }
 .role-row:last-child { border-bottom: 0; }
 .role-row label { margin: 0; }
 .role-row input { margin-top: 5px; }
+.week-task-actions { display: flex; align-items: center; gap: 10px; }
+.week-task-actions .text-button { min-height: 34px; padding: 6px 8px; border: 1px solid var(--line); border-radius: 10px; font-size: 10px; white-space: nowrap; }
+.calendar-note { margin: 8px 0 0; }
+.task-finder input[type="search"] { margin-top: 0; }
+.task-search-results { display: grid; gap: 6px; margin-top: 10px; }
+.task-search-results > p { margin: 0; }
+.task-search-result { display: flex; width: 100%; align-items: center; justify-content: space-between; gap: 10px; padding: 11px 10px; border: 1px solid var(--line); border-radius: 12px; background: white; color: var(--ink); text-align: left; }
+.task-search-result > span:first-child { min-width: 0; }
+.task-search-result strong, .task-search-result small { display: block; overflow-wrap: anywhere; }
+.task-search-result strong { font-size: 11px; }
+.task-search-result small { margin-top: 3px; color: var(--muted); font-size: 9px; }
+.task-search-status { flex: 0 0 auto; color: #77727c; font-size: 9px; }
+.task-search-status.is-done { color: #54804b; }
 .review-result { margin-top: 16px; }
 .review-result ol { display: grid; gap: 7px; padding: 0; list-style: none; counter-reset: priorities; }
 .review-result li { display: flex; align-items: flex-start; gap: 9px; padding: 10px; border-radius: 12px; background: #f2efff; font-size: 12px; counter-increment: priorities; }
@@ -364,6 +377,14 @@ body {
 .task-filter.active { border-color: #29282e; background: #29282e; color: white; }
 .task-filter.active span { background: #fff; color: #29282e; }
 .task-list { display: grid; gap: 9px; margin: 4px 0 9px; }
+.carryover-panel { border-color: #f0dfc2; background: #fffaf0; }
+.carryover-panel[hidden] { display: none; }
+.carryover-list { display: grid; gap: 7px; }
+.carryover-row { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 9px 0; border-top: 1px solid #f1e7d5; }
+.carryover-row strong, .carryover-row small { display: block; }
+.carryover-row strong { font-size: 11px; }
+.carryover-row small { margin-top: 2px; color: var(--muted); font-size: 9px; }
+.carryover-row .text-button { flex: 0 0 auto; padding-inline: 8px; }
 .task-card {
   display: grid;
   grid-template-columns: 48px minmax(0, 1fr) 32px 36px;

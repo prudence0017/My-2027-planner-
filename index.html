@@ -57,6 +57,12 @@
           </svg>
         </div>
 
+        <section id="carryoverPanel" class="panel carryover-panel" hidden aria-labelledby="carryoverTitle">
+          <div class="section-heading"><div><p class="eyebrow">NOT LEFT BEHIND</p><h2 id="carryoverTitle">Still on your list</h2></div><span class="step-tag" id="carryoverCount"></span></div>
+          <p class="muted small">A few unfinished tasks from earlier days. Move any you still want to do to this day.</p>
+          <div id="carryoverList" class="carryover-list"></div>
+          <p id="carryoverMore" class="muted small" hidden></p>
+        </section>
         <section class="panel task-panel">
           <div class="section-heading">
             <div><p class="eyebrow">YOUR DAY, IN MOTION</p><h2>Today’s tasks</h2></div>
@@ -118,8 +124,9 @@
       <section id="view-week" class="view">
         <div class="page-intro"><p class="eyebrow">WEEKLY PLANNING · <span id="weekRange"></span></p><h1>Make room for<br><em>what matters.</em></h1><p class="muted">A short list, a clear head, and a little breathing room.</p></div>
         <section class="panel">
-          <div class="section-heading"><div><p class="eyebrow">YOUR WEEK, UNCLUTTERED</p><h2>This week's next actions</h2></div><span class="step-tag" id="weekTaskCount">0</span></div>
+          <div class="section-heading"><div><p class="eyebrow">YOUR WEEK, UNCLUTTERED</p><h2>This week's next actions</h2></div><div class="week-task-actions"><span class="step-tag" id="weekTaskCount">0</span><button class="text-button" id="exportCalendar" type="button">Export dated tasks ↓</button></div></div>
           <div id="weekTaskList" class="task-list"></div>
+          <p class="muted small calendar-note">Exports unfinished tasks assigned to dates this week (not the undated weekly list). Set alerts in your calendar app.</p>
         </section>
         <section class="panel">
           <div class="section-heading"><div><p class="eyebrow">A 3-QUESTION RESET</p><h2>Make next week easier</h2></div><span class="step-tag">NO JUDGEMENT</span></div>
@@ -188,6 +195,12 @@
 
       <section id="view-more" class="view">
         <div class="page-intro"><p class="eyebrow">YOUR PERSONAL SPACE</p><h1>A little more<br><em>you.</em></h1><p class="muted">Reflection, purpose, and everything that helps your plans feel like yours.</p></div>
+        <section class="panel task-finder">
+          <div class="section-heading"><div><p class="eyebrow">FIND IT FAST</p><h2>Search your tasks</h2></div></div>
+          <label class="sr-only" for="taskSearch">Search tasks and projects</label>
+          <input id="taskSearch" type="search" placeholder="Search tasks, projects, tags…">
+          <div id="taskSearchResults" class="task-search-results" aria-live="polite"></div>
+        </section>
         <section class="panel more-links">
           <button type="button" data-open-view="journal"><span>✎</span><span><strong>Journal</strong><small>Decisions and quarterly notes</small></span><b>→</b></button>
           <button type="button" data-open-view="compass"><span>⌖</span><span><strong>Your compass</strong><small>Mission, values, and long-term vision</small></span><b>→</b></button>
