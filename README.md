@@ -4,8 +4,9 @@ A lightweight, installable daily planner for phone and desktop. It is inspired b
 
 ## Plan with it
 
-- **Today:** set an intention, choose three important outcomes, capture tasks, and close with an evening review. Use the date controls to plan ahead or revisit another day.
-- **Week:** set role-based priorities and review the week. Each week has its own saved plan.
+- **Today:** sort a brain dump into Today, This week, Delegate, or a reversible Delete shelf; tag the one task that makes the rest easier; shape a time-blocked day around your energy peak; and try a 25-minute focus sprint.
+- **Week:** set role-based priorities, keep a separate weekly action list, then answer three short review questions to create next week's top three.
+- **Daily rhythm:** set an intention, choose three meaningful outcomes, track tasks, and open an optional evening reflection when you're ready.
 - **Quarters:** shape four 90-day goals with a theme, clear evidence of success, lead measures, and milestones.
 - **Progress:** track repeatable daily practices without treating missed days as a verdict.
 - **Journal:** keep daily reflections, decision notes, and quarterly reflections.
@@ -28,4 +29,6 @@ Planner entries are saved in local storage on this device and are not sent to a 
 
 - The four quarter themes are starting prompts; edit them to suit your goals.
 - Dates and weekly plans are saved independently, so you can plan for future days and revisit earlier weeks.
+- Brain-dump items in the Delete lane are soft-deleted and can be restored.
+- Time blocks start at your chosen energy peak, split work into sessions of at most 90 minutes, and insert a buffer between sessions.
 - There are no accounts, cloud sync, calendar integrations, or notifications.

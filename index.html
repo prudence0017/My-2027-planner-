@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#183e32">
-  <meta name="description" content="A private personal planning and execution system.">
+  <meta name="description" content="A local-first daily planner for thoughtful daily planning, weekly reviews, and quarterly goals.">
   <title>My 2027 Planner</title>
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
@@ -22,53 +22,96 @@
 
     <main>
       <section id="view-today" class="view active">
-        <div class="eyebrow" id="todayDate"></div>
-        <div class="date-navigation" aria-label="Choose a planning date">
+        <div class="today-topline">
+          <div class="eyebrow" id="todayDate"></div>
+          <div class="date-navigation" aria-label="Choose a planning date">
           <button id="previousDay" class="date-arrow" type="button" aria-label="Previous day">←</button>
           <input id="selectedDate" type="date" aria-label="Planning date">
           <button id="nextDay" class="date-arrow" type="button" aria-label="Next day">→</button>
           <button id="jumpToday" class="text-button" type="button">Today</button>
+          </div>
         </div>
         <div class="hero">
           <div>
-            <p class="eyebrow light">YOUR DAILY COMMAND CENTRE</p>
-            <h1>Make today<br><em>count.</em></h1>
-            <p class="hero-copy">Put first things first. Then give them your attention.</p>
+            <p class="eyebrow light">YOUR 2027, ONE DAY AT A TIME</p>
+            <h1>Make a little<br><em>momentum.</em></h1>
+            <p class="hero-copy">You don't need a perfect day. Just a next step that matters.</p>
           </div>
-          <div class="hero-symbol">✳</div>
+          <div class="hero-score" aria-live="polite">
+            <span id="dayScore">0%</span>
+            <small>in motion</small>
+          </div>
         </div>
 
-        <section class="panel">
-          <div class="section-heading"><div><p class="eyebrow">MORNING ALIGNMENT</p><h2>Set your direction</h2></div><span class="step-tag">01</span></div>
-          <label>Today's intention<textarea id="intention" rows="2" placeholder="How do I want to show up today?"></textarea></label>
-          <label>What must I avoid today?<input id="avoid" placeholder="e.g. scrolling before my priorities are done"></label>
-          <button class="text-button" id="saveAlignment">Save alignment</button>
+        <section class="panel focus-panel">
+          <div class="section-heading">
+            <div><p class="eyebrow">A TINY POCKET OF FOCUS</p><h2 id="focusClock">25:00</h2></div>
+            <span class="step-tag">ONE THING</span>
+          </div>
+          <p class="muted small">Pick one task. Give it 25 minutes. Your phone can wait; it has terrible priorities.</p>
+          <div class="focus-controls"><button class="primary-button" id="focusStart" type="button">Start a focus sprint</button><button class="text-button" id="focusReset" type="button">Reset</button></div>
+        </section>
+
+        <section class="panel alignment-panel">
+          <div class="section-heading"><div><p class="eyebrow">SET YOUR COMPASS</p><h2>What would make today feel good?</h2></div></div>
+          <label>Today's intention<textarea id="intention" rows="2" placeholder="Show up with patience. Finish the proposal. Take a proper lunch."></textarea></label>
+          <label>One thing I'm not giving my energy to<input id="avoid" placeholder="e.g. doom-scrolling before my first priority"></label>
+          <button class="text-button" id="saveAlignment" type="button">Save my intention <span aria-hidden="true">↗</span></button>
+        </section>
+
+        <section class="panel brain-panel">
+          <div class="section-heading"><div><p class="eyebrow">GET IT OUT OF YOUR HEAD</p><h2>Brain dump</h2></div><span class="step-tag">SORT IT</span></div>
+          <p class="muted small">One thought per line. We'll give every task a place: today, this week, delegate, or delete.</p>
+          <form id="brainDumpForm">
+            <label class="sr-only" for="brainDumpInput">Tasks to sort, one per line</label>
+            <textarea id="brainDumpInput" rows="3" placeholder="Book the appointment&#10;Send the follow-up&#10;Finally fix that weird spreadsheet…"></textarea>
+            <button class="primary-button" type="submit">Clear my head <span aria-hidden="true">✦</span></button>
+          </form>
+          <div id="brainBoard" class="brain-board"></div>
+          <div id="deletedShelf" class="deleted-shelf"></div>
+          <div id="delegatedShelf" class="delegated-shelf"></div>
         </section>
 
         <section class="panel">
-          <div class="section-heading"><div><p class="eyebrow">THE BIG THREE</p><h2>Important outcomes</h2></div><span class="step-tag">02</span></div>
-          <p class="muted small">Choose three meaningful outcomes. Tasks are actions; outcomes describe what needs to be true by the end of the day.</p>
+          <div class="section-heading"><div><p class="eyebrow">THE BIG THREE</p><h2>Three things that matter</h2></div><span class="step-tag">NO MORE</span></div>
+          <p class="muted small">A short list is a kind list. These are outcomes, not a contest.</p>
           <div id="bigThree" class="big-three"></div>
         </section>
 
         <section class="panel">
-          <div class="section-heading"><div><p class="eyebrow">EXECUTION</p><h2>Tasks & next actions</h2></div><span class="step-tag">03</span></div>
+          <div class="section-heading"><div><p class="eyebrow">YOUR NEXT MOVES</p><h2>Today's task list</h2></div><span class="step-tag" id="taskCount">0 TASKS</span></div>
           <form id="taskForm" class="inline-form">
-            <input id="taskInput" required maxlength="120" placeholder="Add a task…">
+            <input id="taskInput" required maxlength="120" placeholder="Add one next action…">
             <select id="taskRole" aria-label="Life role">
               <option value="Personal">Personal</option><option value="Spiritual">Spiritual</option><option value="Professional">Professional</option><option value="Church">Church</option><option value="Family">Family</option><option value="Finance">Finance</option><option value="Wellbeing">Wellbeing</option>
             </select>
-            <button class="primary-button" type="submit">Add</button>
+            <select id="taskDuration" aria-label="Estimated time">
+              <option value="25">25 min</option><option value="45" selected>45 min</option><option value="60">60 min</option><option value="90">90 min</option><option value="120">2 × 60</option>
+            </select>
+            <button class="primary-button" type="submit">Add <span aria-hidden="true">＋</span></button>
           </form>
           <div id="taskList" class="task-list"></div>
         </section>
 
+        <section class="panel schedule-panel">
+          <div class="section-heading"><div><p class="eyebrow">MAKE ROOM FOR THE IMPORTANT</p><h2>Shape your day</h2></div><span class="step-tag">MAX 90 MIN</span></div>
+          <p class="muted small">We'll put a deep-work block at your energy peak and add breathing room between tasks.</p>
+          <div class="schedule-settings">
+            <label>My energy peaks at<input id="energyPeak" type="time" value="09:00"></label>
+            <label>Buffer between blocks<select id="scheduleBuffer"><option value="10">10 min</option><option value="15" selected>15 min</option><option value="20">20 min</option></select></label>
+          </div>
+          <button class="secondary-button" id="buildSchedule" type="button">Build my time-blocked day <span aria-hidden="true">✦</span></button>
+          <div id="scheduleList" class="schedule-list"></div>
+        </section>
+
         <section class="panel">
-          <div class="section-heading"><div><p class="eyebrow">EVENING REVIEW</p><h2>Close the day well</h2></div><span class="step-tag">04</span></div>
-          <label>What went well?<textarea id="reviewWin" rows="2" placeholder="Record progress, however small."></textarea></label>
-          <label>What did I postpone, and why?<textarea id="reviewMiss" rows="2" placeholder="Be honest. Look for the cause, not an excuse."></textarea></label>
-          <label>What will I carry into tomorrow?<textarea id="reviewLearn" rows="2" placeholder="One lesson or adjustment."></textarea></label>
-          <button class="text-button" id="saveReview">Save evening review</button>
+          <details class="evening-review">
+            <summary><span><span class="eyebrow">WHEN YOU'RE READY</span><strong>Give the day a kind ending</strong></span><span aria-hidden="true">＋</span></summary>
+            <label>What went well?<textarea id="reviewWin" rows="2" placeholder="Record progress, however small."></textarea></label>
+            <label>What did I postpone, and why?<textarea id="reviewMiss" rows="2" placeholder="Look for the cause, without the self-roast."></textarea></label>
+            <label>What will I carry into tomorrow?<textarea id="reviewLearn" rows="2" placeholder="One lesson or adjustment."></textarea></label>
+            <button class="text-button" id="saveReview" type="button">Save my reflection</button>
+          </details>
         </section>
       </section>
 
@@ -80,10 +123,17 @@
           <button class="text-button" id="saveWeek">Save weekly priorities</button>
         </section>
         <section class="panel">
-          <p class="eyebrow">WEEKLY REVIEW</p><h2>Tell the truth about the week</h2>
-          <label>What mattered most?<textarea id="weekWin" rows="2"></textarea></label>
-          <label>What needs to change next week?<textarea id="weekChange" rows="2"></textarea></label>
-          <button class="text-button" id="saveWeekReview">Save review</button>
+          <div class="section-heading"><div><p class="eyebrow">YOUR WEEK, UNCLUTTERED</p><h2>This week's next actions</h2></div><span class="step-tag" id="weekTaskCount">0</span></div>
+          <div id="weekTaskList" class="task-list"></div>
+        </section>
+        <section class="panel">
+          <div class="section-heading"><div><p class="eyebrow">A 3-QUESTION RESET</p><h2>Make next week easier</h2></div><span class="step-tag">NO JUDGEMENT</span></div>
+          <p class="muted small">Three quick questions, then we'll turn your answers into three clear priorities.</p>
+          <label>1. What did you get done that mattered?<textarea id="weekDone" rows="2" placeholder="Give yourself credit for the real progress."></textarea></label>
+          <label>2. What got stuck, and what was in the way?<textarea id="weekStuck" rows="2" placeholder="Name the friction. We can work with that."></textarea></label>
+          <label>3. What needs your attention next week?<textarea id="weekNext" rows="3" placeholder="One priority per line works best."></textarea></label>
+          <button class="primary-button" id="saveWeekReview" type="button">Make my top 3 <span aria-hidden="true">→</span></button>
+          <div id="weeklyReviewResult" class="review-result" aria-live="polite"></div>
         </section>
       </section>
 
@@ -132,12 +182,12 @@
           <label>Long-term vision<textarea id="vision" rows="4" placeholder="What do you want your life and contribution to look like?"></textarea></label>
           <button class="primary-button" id="saveCompass">Save my compass</button>
         </section>
-        <section class="panel"><p class="eyebrow">COVey-INSPIRED CHECK</p><h2>Is this a priority or just noise?</h2><p class="muted">Before accepting a commitment, ask whether it is important, whether it aligns with your roles, and what you would have to stop doing to make room for it.</p></section>
+        <section class="panel"><p class="eyebrow">COVEY-INSPIRED CHECK</p><h2>Is this a priority or just noise?</h2><p class="muted">Before accepting a commitment, ask whether it is important, whether it aligns with your roles, and what you would have to stop doing to make room for it.</p></section>
       </section>
     </main>
 
     <nav class="bottom-nav" aria-label="Main navigation">
-      <button class="nav-item selected" data-view="today"><span>◷</span>Today</button>
+      <button class="nav-item selected" data-view="today"><span>✦</span>Today</button>
       <button class="nav-item" data-view="week"><span>▦</span>Week</button>
       <button class="nav-item" data-view="quarter"><span>◎</span>Quarters</button>
       <button class="nav-item" data-view="progress"><span>↗</span>Progress</button>

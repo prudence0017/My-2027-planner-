@@ -12,6 +12,8 @@ const quarterNames = ["January – March", "April – June", "July – September
 let selectedDate = dateKey(new Date());
 let selectedQuarter = 1;
 let dataLoadError = false;
+let focusSeconds = 25 * 60;
+let focusInterval = null;
 
 function dateKey(date) {
   const year = date.getFullYear();
@@ -35,6 +37,7 @@ function blank() {
   return {
     days: {},
     tasks: [],
+    brainDump: [],
     quarters: [1, 2, 3, 4].map((id) => ({
       id,
       theme: ["Foundation", "Development", "Expansion", "Consolidation"][id - 1],
@@ -60,14 +63,20 @@ function normalize(saved) {
     return [key, {
       intention: "",
       avoid: "",
-      big: [...priorities, "", "", ""].slice(0, 3),
       reviewWin: "",
       reviewMiss: "",
       reviewLearn: "",
-      ...savedDay
+      ...savedDay,
+      big: [...priorities, "", "", ""].slice(0, 3),
+      unlockItemId: typeof savedDay.unlockItemId === "string" ? savedDay.unlockItemId : "",
+      unlockTaskId: typeof savedDay.unlockTaskId === "string" ? savedDay.unlockTaskId : "",
+      energyPeak: typeof savedDay.energyPeak === "string" ? savedDay.energyPeak : "09:00",
+      bufferMinutes: [10, 15, 20].includes(savedDay.bufferMinutes) ? savedDay.bufferMinutes : 15,
+      schedule: Array.isArray(savedDay.schedule) ? savedDay.schedule : null
     }];
   }));
   normalized.tasks = Array.isArray(saved.tasks) ? saved.tasks : [];
+  normalized.brainDump = Array.isArray(saved.brainDump) ? saved.brainDump : [];
   normalized.habits = Array.isArray(saved.habits) ? saved.habits : [];
   normalized.journal = Array.isArray(saved.journal) ? saved.journal : [];
   normalized.quarters = base.quarters.map((quarter) => ({
@@ -84,9 +93,15 @@ function normalize(saved) {
     normalized.weeks[key] = {
       roles: saved.weekly,
       win: saved.weekWin || "",
-      change: saved.weekChange || ""
+      change: saved.weekChange || "",
+      tasks: []
     };
   }
+  Object.values(normalized.weeks).forEach((week) => {
+    week.roles = week.roles && typeof week.roles === "object" ? week.roles : {};
+    week.tasks = Array.isArray(week.tasks) ? week.tasks : [];
+    week.top3 = Array.isArray(week.top3) ? week.top3 : [];
+  });
   return normalized;
 }
 
@@ -132,7 +147,12 @@ function day(key = selectedDate) {
       big: ["", "", ""],
       reviewWin: "",
       reviewMiss: "",
-      reviewLearn: ""
+      reviewLearn: "",
+      unlockItemId: "",
+      unlockTaskId: "",
+      energyPeak: "09:00",
+      bufferMinutes: 15,
+      schedule: null
     };
   }
   return data.days[key];
@@ -173,10 +193,13 @@ function renderToday() {
   el("reviewWin").value = current.reviewWin;
   el("reviewMiss").value = current.reviewMiss;
   el("reviewLearn").value = current.reviewLearn;
+  el("energyPeak").value = current.energyPeak;
+  el("scheduleBuffer").value = String(current.bufferMinutes);
+  el("dayScore").textContent = `${dailyProgress()}%`;
   el("bigThree").innerHTML = current.big.map((value, index) => `
     <div class="priority-row">
       <b>0${index + 1}</b>
-      <input data-big="${index}" value="${escapeHtml(value)}" placeholder="Important outcome ${index + 1}" aria-label="Important outcome ${index + 1}">
+      <input data-big="${index}" value="${escapeHtml(value)}" placeholder="A meaningful outcome" aria-label="Important outcome ${index + 1}">
     </div>`).join("");
   document.querySelectorAll("[data-big]").forEach((input) => {
     input.addEventListener("change", (event) => {
@@ -190,33 +213,209 @@ function renderToday() {
     <div class="task-row">
       <input type="checkbox" data-task="${escapeHtml(task.id)}" ${task.done ? "checked" : ""} aria-label="Mark ${escapeHtml(task.text)} complete">
       <div class="task-main ${task.done ? "done" : ""}">${escapeHtml(task.text)}<span class="task-meta">${escapeHtml(task.role)}</span></div>
+      <button class="unlock-btn ${current.unlockTaskId === task.id ? "is-unlock" : ""}" data-unlock-task="${escapeHtml(task.id)}" aria-label="Mark as the task that makes the rest easier" title="This makes the rest easier">✦</button>
       <button class="delete-btn" data-delete-task="${escapeHtml(task.id)}" aria-label="Delete task">×</button>
     </div>`).join("") : '<p class="muted small">No tasks yet. Add one meaningful next action.</p>';
+  el("taskCount").textContent = `${tasks.filter((task) => !task.done).length} LEFT`;
 
   document.querySelectorAll("[data-task]").forEach((checkbox) => {
     checkbox.addEventListener("change", () => {
       const task = data.tasks.find((item) => item.id === checkbox.dataset.task);
       if (!task) return;
       task.done = checkbox.checked;
+      current.schedule = null;
       persist();
       renderToday();
-      renderProgress();
     });
   });
   document.querySelectorAll("[data-delete-task]").forEach((button) => {
     button.addEventListener("click", () => {
       data.tasks = data.tasks.filter((task) => task.id !== button.dataset.deleteTask);
+      if (current.unlockTaskId === button.dataset.deleteTask) current.unlockTaskId = "";
+      current.schedule = null;
       persist();
       renderToday();
     });
   });
+  document.querySelectorAll("[data-unlock-task]").forEach((button) => {
+    button.addEventListener("click", () => {
+      current.unlockTaskId = current.unlockTaskId === button.dataset.unlockTask ? "" : button.dataset.unlockTask;
+      persist();
+      renderToday();
+    });
+  });
+  renderBrainBoard();
+  renderSchedule();
+}
+
+function dailyProgress() {
+  const tasks = data.tasks.filter((task) => task.date === selectedDate);
+  if (!tasks.length) return 0;
+  return Math.round(tasks.filter((task) => task.done).length / tasks.length * 100);
+}
+
+function renderBrainBoard() {
+  const buckets = [
+    { id: "inbox", title: "Sort me", note: "Choose where it belongs." },
+    { id: "today", title: "Today", note: "Protect a little time for it." },
+    { id: "week", title: "This week", note: "Not now, but soon." },
+    { id: "delegate", title: "Delegate", note: "It doesn't all have to be you." },
+    { id: "delete", title: "Delete", note: "Let it go. Restore anytime." }
+  ];
+  const bucketButtons = (item) => `
+    <div class="brain-actions" aria-label="Sort ${escapeHtml(item.text)}">
+      <button type="button" class="${item.bucket === "today" ? "chosen" : ""}" data-brain-sort="today" data-brain-id="${escapeHtml(item.id)}">Today</button>
+      <button type="button" class="${item.bucket === "week" ? "chosen" : ""}" data-brain-sort="week" data-brain-id="${escapeHtml(item.id)}">Week</button>
+      <button type="button" class="${item.bucket === "delegate" ? "chosen" : ""}" data-brain-sort="delegate" data-brain-id="${escapeHtml(item.id)}">Delegate</button>
+      <button type="button" class="delete-sort ${item.bucket === "delete" ? "chosen" : ""}" data-brain-sort="delete" data-brain-id="${escapeHtml(item.id)}">Delete</button>
+    </div>`;
+  const card = (item) => `
+    <article class="brain-card">
+      <div class="brain-card-title">${escapeHtml(item.text)}</div>
+      ${item.bucket === "delete" ? `
+        <button type="button" class="text-button" data-brain-sort="inbox" data-brain-id="${escapeHtml(item.id)}">Undo delete</button>` : `
+        ${item.bucket === "inbox" ? bucketButtons(item) : bucketButtons(item)}
+        ${item.bucket === "inbox" ? "" : `
+          <div class="brain-card-actions">
+            ${item.bucket === "today" ? `<button type="button" class="brain-commit" data-promote-day="${escapeHtml(item.id)}">Add to today's list</button>` : ""}
+            ${item.bucket === "week" ? `<button type="button" class="brain-commit" data-promote-week="${escapeHtml(item.id)}">Add to this week's list</button>` : ""}
+            ${item.bucket === "delegate" ? `<button type="button" class="brain-commit" data-mark-delegated="${escapeHtml(item.id)}">${item.handedOff ? "Handed off ✓" : "Mark handed off"}</button>` : ""}
+            <button type="button" class="unlock-pick ${day().unlockItemId === item.id ? "is-unlock" : ""}" data-unlock-item="${escapeHtml(item.id)}">${day().unlockItemId === item.id ? "✦ Your unlock task" : "✦ Makes the rest easier"}</button>
+          </div>`}`}
+    </article>`;
+  el("brainBoard").innerHTML = buckets.map((bucket) => {
+    const items = data.brainDump.filter((item) => (item.bucket || "inbox") === bucket.id);
+    return `<section class="brain-lane brain-lane--${bucket.id}">
+      <div class="brain-lane-heading"><div><h3>${bucket.title}</h3><span>${bucket.note}</span></div><b>${items.length}</b></div>
+      <div class="brain-lane-items">${items.length ? items.map(card).join("") : `<p class="brain-empty">${bucket.id === "inbox" ? "Clear head, clear runway. ✨" : "Nothing here right now."}</p>`}</div>
+    </section>`;
+  }).join("");
+
+  document.querySelectorAll("[data-brain-sort]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const item = data.brainDump.find((entry) => entry.id === button.dataset.brainId);
+      if (!item) return;
+      item.bucket = button.dataset.brainSort;
+      if (item.bucket === "delete" && day().unlockItemId === item.id) day().unlockItemId = "";
+      persist();
+      renderBrainBoard();
+    });
+  });
+  document.querySelectorAll("[data-unlock-item]").forEach((button) => {
+    button.addEventListener("click", () => {
+      day().unlockItemId = day().unlockItemId === button.dataset.unlockItem ? "" : button.dataset.unlockItem;
+      persist();
+      renderBrainBoard();
+    });
+  });
+  document.querySelectorAll("[data-promote-day]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const item = data.brainDump.find((entry) => entry.id === button.dataset.promoteDay);
+      if (!item) return;
+      const task = { id: createId(), text: item.text, role: "Personal", date: selectedDate, done: false, duration: 45 };
+      data.tasks.push(task);
+      if (day().unlockItemId === item.id) day().unlockTaskId = task.id;
+      data.brainDump = data.brainDump.filter((entry) => entry.id !== item.id);
+      persist();
+      renderToday();
+      toast("Added to today's list");
+    });
+  });
+  document.querySelectorAll("[data-promote-week]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const item = data.brainDump.find((entry) => entry.id === button.dataset.promoteWeek);
+      if (!item) return;
+      const week = getWeek();
+      week.tasks.push({ id: createId(), text: item.text, done: false });
+      data.brainDump = data.brainDump.filter((entry) => entry.id !== item.id);
+      persist();
+      renderBrainBoard();
+      toast("Added to this week's list");
+    });
+  });
+  document.querySelectorAll("[data-mark-delegated]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const item = data.brainDump.find((entry) => entry.id === button.dataset.markDelegated);
+      if (!item) return;
+      item.handedOff = !item.handedOff;
+      persist();
+      renderBrainBoard();
+    });
+  });
+}
+
+function formatClock(totalMinutes) {
+  const hour = Math.floor(totalMinutes / 60) % 24;
+  const minute = totalMinutes % 60;
+  return new Date(2000, 0, 1, hour, minute).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit"
+  });
+}
+
+function renderSchedule() {
+  const schedule = day().schedule;
+  if (!Array.isArray(schedule) || !schedule.length) {
+    el("scheduleList").innerHTML = '<p class="brain-empty">Your blocks will show up here when you build your day.</p>';
+    return;
+  }
+  el("scheduleList").innerHTML = schedule.map((block) => `
+    <div class="schedule-block ${block.type === "buffer" ? "schedule-buffer" : ""}">
+      <time>${formatClock(block.start)}<span>${formatClock(block.end)}</span></time>
+      <div><strong>${escapeHtml(block.text)}</strong><small>${block.type === "buffer" ? "Take a breath · buffer" : `${block.duration} min${block.deep ? " · deep work first" : ""}`}</small></div>
+    </div>`).join("");
+}
+
+function buildSchedule() {
+  const openTasks = data.tasks.filter((task) => task.date === selectedDate && !task.done);
+  if (!openTasks.length) {
+    toast("Add a task first, then we'll make it fit.");
+    return;
+  }
+  openTasks.sort((a, b) => Number(b.id === day().unlockTaskId) - Number(a.id === day().unlockTaskId));
+  day().energyPeak = el("energyPeak").value || "09:00";
+  day().bufferMinutes = Number(el("scheduleBuffer").value) || 15;
+  const [hours, minutes] = day().energyPeak.split(":").map(Number);
+  const buffer = day().bufferMinutes;
+  let time = hours * 60 + minutes;
+  const schedule = [];
+  openTasks.forEach((task, taskIndex) => {
+    let remaining = Math.max(1, Number(task.duration) || 45);
+    let session = 0;
+    while (remaining > 0) {
+      const sessionCount = Math.ceil(remaining / 90);
+      const duration = Math.ceil(remaining / sessionCount);
+      schedule.push({
+        type: "task",
+        text: task.text,
+        start: time,
+        end: time + duration,
+        duration,
+        deep: taskIndex === 0 && session === 0
+      });
+      time += duration;
+      remaining -= duration;
+      session += 1;
+      if (remaining > 0 || taskIndex < openTasks.length - 1) {
+        schedule.push({ type: "buffer", text: "Reset & stretch", start: time, end: time + buffer, duration: buffer });
+        time += buffer;
+      }
+    }
+  });
+  day().schedule = schedule;
+  persist();
+  renderSchedule();
+  toast("Your day has a shape. Leave room to breathe.");
 }
 
 function getWeek() {
   if (!data.weeks[weekKey(selectedDate)]) {
-    data.weeks[weekKey(selectedDate)] = { roles: {}, win: "", change: "" };
+    data.weeks[weekKey(selectedDate)] = { roles: {}, win: "", change: "", tasks: [], top3: [] };
   }
-  return data.weeks[weekKey(selectedDate)];
+  const week = data.weeks[weekKey(selectedDate)];
+  week.tasks = Array.isArray(week.tasks) ? week.tasks : [];
+  week.top3 = Array.isArray(week.top3) ? week.top3 : [];
+  return week;
 }
 
 function renderWeek() {
@@ -230,8 +429,53 @@ function renderWeek() {
     <div class="role-row">
       <label>${escapeHtml(role)}<input data-role="${index}" value="${escapeHtml(currentWeek.roles[index] || "")}" placeholder="One important contribution this week…"></label>
     </div>`).join("");
-  el("weekWin").value = currentWeek.win || "";
-  el("weekChange").value = currentWeek.change || "";
+  el("weekDone").value = currentWeek.done || currentWeek.win || "";
+  el("weekStuck").value = currentWeek.stuck || currentWeek.change || "";
+  el("weekNext").value = currentWeek.next || currentWeek.top3.join("\n");
+  el("weekTaskCount").textContent = `${currentWeek.tasks.filter((task) => !task.done).length} LEFT`;
+  el("weekTaskList").innerHTML = currentWeek.tasks.length ? currentWeek.tasks.map((task) => `
+    <div class="task-row">
+      <input type="checkbox" data-week-task="${escapeHtml(task.id)}" ${task.done ? "checked" : ""} aria-label="Mark ${escapeHtml(task.text)} complete">
+      <div class="task-main ${task.done ? "done" : ""}">${escapeHtml(task.text)}<span class="task-meta">This week's next action</span></div>
+      <button class="delete-btn" data-delete-week-task="${escapeHtml(task.id)}" aria-label="Remove weekly task">×</button>
+    </div>`).join("") : '<p class="muted small">A lighter week starts with a short list. Move something here from your brain dump.</p>';
+  document.querySelectorAll("[data-week-task]").forEach((checkbox) => {
+    checkbox.addEventListener("change", () => {
+      const task = currentWeek.tasks.find((item) => item.id === checkbox.dataset.weekTask);
+      if (!task) return;
+      task.done = checkbox.checked;
+      persist();
+      renderWeek();
+    });
+  });
+  document.querySelectorAll("[data-delete-week-task]").forEach((button) => {
+    button.addEventListener("click", () => {
+      currentWeek.tasks = currentWeek.tasks.filter((task) => task.id !== button.dataset.deleteWeekTask);
+      persist();
+      renderWeek();
+    });
+  });
+  renderWeeklyReview(currentWeek);
+}
+
+function renderWeeklyReview(week) {
+  const result = el("weeklyReviewResult");
+  if (!week.top3.length) {
+    result.innerHTML = "";
+    return;
+  }
+  result.innerHTML = `
+    <p class="eyebrow">YOUR NEXT WEEK, IN THREE MOVES</p>
+    <ol>${week.top3.map((priority) => `<li>${escapeHtml(priority)}</li>`).join("")}</ol>
+    <button class="secondary-button" id="useReviewPriorities" type="button">Use these as my first three role priorities</button>`;
+  el("useReviewPriorities").addEventListener("click", () => {
+    week.top3.forEach((priority, index) => {
+      week.roles[index] = priority;
+    });
+    persist();
+    renderWeek();
+    toast("Your priorities are in place");
+  });
 }
 
 function renderQuarters() {
@@ -368,20 +612,87 @@ el("selectedDate").addEventListener("change", (event) => {
   renderWeek();
 });
 
+el("brainDumpForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const lines = el("brainDumpInput").value
+    .split(/\r?\n/)
+    .map((line) => line.trim())
+    .filter(Boolean);
+  if (!lines.length) {
+    toast("Drop in a thought or task first.");
+    return;
+  }
+  data.brainDump.push(...lines.map((text) => ({
+    id: createId(),
+    text: text.slice(0, 240),
+    bucket: "inbox"
+  })));
+  el("brainDumpInput").value = "";
+  persist();
+  renderBrainBoard();
+  toast(`${lines.length} ${lines.length === 1 ? "thing" : "things"} out of your head`);
+});
+
 el("saveAlignment").addEventListener("click", () => {
   Object.assign(day(), { intention: el("intention").value, avoid: el("avoid").value });
   if (persist()) toast("Alignment saved");
+});
+function paintFocusClock() {
+  const minutes = Math.floor(focusSeconds / 60);
+  const seconds = focusSeconds % 60;
+  el("focusClock").textContent = `${String(minutes).padStart(2, "0")}:${String(seconds).padStart(2, "0")}`;
+  el("focusStart").textContent = focusInterval ? "Pause my sprint" : "Start a focus sprint";
+}
+
+el("focusStart").addEventListener("click", () => {
+  if (focusInterval) {
+    window.clearInterval(focusInterval);
+    focusInterval = null;
+    paintFocusClock();
+    return;
+  }
+  if (focusSeconds === 0) focusSeconds = 25 * 60;
+  focusInterval = window.setInterval(() => {
+    focusSeconds -= 1;
+    if (focusSeconds <= 0) {
+      focusSeconds = 0;
+      window.clearInterval(focusInterval);
+      focusInterval = null;
+      toast("Sprint complete. Take a little victory lap.");
+    }
+    paintFocusClock();
+  }, 1000);
+  paintFocusClock();
+});
+el("focusReset").addEventListener("click", () => {
+  if (focusInterval) window.clearInterval(focusInterval);
+  focusInterval = null;
+  focusSeconds = 25 * 60;
+  paintFocusClock();
+});
+el("buildSchedule").addEventListener("click", buildSchedule);
+el("energyPeak").addEventListener("change", (event) => {
+  day().energyPeak = event.target.value || "09:00";
+  day().schedule = null;
+  persist();
+});
+el("scheduleBuffer").addEventListener("change", (event) => {
+  day().bufferMinutes = Number(event.target.value) || 15;
+  day().schedule = null;
+  persist();
 });
 el("taskForm").addEventListener("submit", (event) => {
   event.preventDefault();
   const text = el("taskInput").value.trim();
   if (!text) return;
+  day().schedule = null;
   data.tasks.push({
     id: createId(),
     text,
     role: el("taskRole").value,
     date: selectedDate,
-    done: false
+    done: false,
+    duration: Number(el("taskDuration").value) || 45
   });
   el("taskInput").value = "";
   persist();
@@ -404,9 +715,16 @@ el("saveWeek").addEventListener("click", () => {
 });
 el("saveWeekReview").addEventListener("click", () => {
   const currentWeek = getWeek();
-  currentWeek.win = el("weekWin").value;
-  currentWeek.change = el("weekChange").value;
-  if (persist()) toast("Weekly review saved");
+  currentWeek.done = el("weekDone").value.trim();
+  currentWeek.stuck = el("weekStuck").value.trim();
+  currentWeek.next = el("weekNext").value.trim();
+  currentWeek.win = currentWeek.done;
+  currentWeek.change = currentWeek.stuck;
+  currentWeek.top3 = currentWeek.next.split(/\r?\n/).map((line) => line.trim()).filter(Boolean).slice(0, 3);
+  if (persist()) {
+    renderWeeklyReview(currentWeek);
+    toast(currentWeek.top3.length ? "Your next-week priorities are ready" : "Review saved. Add a next-week priority when you're ready.");
+  }
 });
 el("quarterForm").addEventListener("submit", (event) => {
   event.preventDefault();
@@ -504,6 +822,7 @@ el("clearBtn").addEventListener("click", () => {
 renderToday();
 renderWeek();
 renderProgress();
+paintFocusClock();
 if (dataLoadError) toast("Saved planner data could not be read. Check your browser storage before continuing.");
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
