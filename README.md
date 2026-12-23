@@ -7,11 +7,11 @@ The mobile home screen is designed as a quick daily dashboard: progress at a gla
 ## Plan with it
 
 - **Today:** sort a brain dump into Today, This week, Delegate, or a reversible Delete shelf; tag the one task that makes the rest easier; shape a time-blocked day around your energy peak; and try a 25-minute focus sprint.
-- **Week:** set role-based priorities, keep a separate weekly action list, then answer three short review questions to create next week's top three.
-- **Daily rhythm:** use the weekday strip, progress ring, and status filters to scan the day; add tasks with a title, description, due date/time, priority, project, and tags. Set an intention, choose three meaningful outcomes, and open an optional evening reflection when you're ready.
+- **Week:** keep a short weekly action list, answer three review questions to create next week's top three, and optionally plan by life roles.
+- **Daily rhythm:** use the weekday strip, progress ring, and status filters to scan the day; add a task with its title, date/time, and priority, then expand optional details for description, life area, estimate, project, and tags. Set an intention, choose three meaningful outcomes, and open an optional evening reflection when you're ready.
 - **Quarters:** shape four 90-day goals with a theme, clear evidence of success, lead measures, and milestones.
 - **Progress:** track repeatable daily practices without treating missed days as a verdict.
-- **Journal:** keep daily reflections, decision notes, and quarterly reflections.
+- **Journal:** keep decision notes and quarterly reflections. Use the Today screen for daily reflection.
 - **Compass:** keep your mission, values, and long-term vision visible.
 
 ## Run and install

@@ -196,6 +196,7 @@ function renderToday() {
     year: "numeric"
   }).toUpperCase();
   el("selectedDate").value = selectedDate;
+  el("jumpToday").hidden = selectedDate === dateKey(new Date());
   el("intention").value = current.intention;
   el("avoid").value = current.avoid;
   el("reviewWin").value = current.reviewWin;
@@ -225,12 +226,14 @@ function renderToday() {
   el("filterTodoCount").textContent = counts.todo;
   el("filterDoingCount").textContent = counts.doing;
   el("filterDoneCount").textContent = counts.done;
-  el("progressTodo").textContent = counts.todo;
-  el("progressDoing").textContent = counts.doing;
-  el("progressDone").textContent = counts.done;
   const totalDone = counts.todo + counts.doing + counts.done;
   const progress = totalDone ? Math.round(counts.done / totalDone * 100) : 0;
-  el("dayScore").textContent = `${progress}%`;
+  el("dayScore").textContent = totalDone ? `${progress}%` : "—";
+  if (!totalDone) el("progressNote").textContent = "A clear slate. Add one small win.";
+  else if (progress === 100) el("progressNote").textContent = "All done. Take a breath.";
+  else if (progress > 0) el("progressNote").textContent = "Keep your pace. One step at a time.";
+  else el("progressNote").textContent = "Start with one small win.";
+  el("dayScore").parentElement.setAttribute("aria-label", totalDone ? `Daily completion progress: ${progress}%` : "No tasks today");
   el("progressRingFill").style.strokeDashoffset = String(264 - (264 * progress / 100));
 
   const visibleTasks = allTasks
@@ -243,16 +246,21 @@ function renderToday() {
         <div class="task-card-title">${escapeHtml(task.text)}</div>
         ${task.description ? `<p>${escapeHtml(task.description)}</p>` : ""}
         <div class="task-card-meta">
-          ${task.project ? `<span class="project-tag">▣ ${escapeHtml(task.project)}</span>` : `<span class="project-tag">${escapeHtml(task.role || "Personal")}</span>`}
-          <span class="priority-tag priority-tag--${escapeHtml(task.priority || "medium")}">${escapeHtml(task.priority || "medium")}</span>
+          ${task.project ? `<span class="project-tag">▣ ${escapeHtml(task.project)}</span>` : task.role && task.role !== "Personal" ? `<span class="project-tag">${escapeHtml(task.role)}</span>` : ""}
+          ${task.priority && task.priority !== "medium" ? `<span class="priority-tag priority-tag--${escapeHtml(task.priority)}">${escapeHtml(task.priority)}</span>` : ""}
           ${(Array.isArray(task.tags) ? task.tags : []).slice(0, 2).map((tag) => `<span class="task-tag">${escapeHtml(tag)}</span>`).join("")}
         </div>
       </div>
       <button class="task-status task-status--${escapeHtml(task.status)}" data-cycle-status="${escapeHtml(task.id)}" type="button" aria-label="Status: ${task.status === "done" ? "done" : task.status === "in-progress" ? "in progress" : "to do"}. Tap to change ${escapeHtml(task.text)}" title="Tap to change task status">
         ${task.status === "done" ? "✓" : task.status === "in-progress" ? "•••" : "○"}
       </button>
-      <button class="unlock-btn ${current.unlockTaskId === task.id ? "is-unlock" : ""}" data-unlock-task="${escapeHtml(task.id)}" type="button" aria-label="Mark as the task that makes the rest easier" title="This makes the rest easier">✦</button>
-      <button class="delete-btn task-delete" data-delete-task="${escapeHtml(task.id)}" type="button" aria-label="Delete ${escapeHtml(task.text)}">×</button>
+      <details class="task-more">
+        <summary aria-label="More actions for ${escapeHtml(task.text)}" title="More task actions">···</summary>
+        <div class="task-more-menu">
+          <button class="unlock-btn ${current.unlockTaskId === task.id ? "is-unlock" : ""}" data-unlock-task="${escapeHtml(task.id)}" type="button">${current.unlockTaskId === task.id ? "★ Makes the rest easier" : "✦ Makes the rest easier"}</button>
+          <button class="delete-btn task-delete" data-delete-task="${escapeHtml(task.id)}" type="button">Delete task</button>
+        </div>
+      </details>
     </article>`).join("") : `<div class="empty-tasks"><span>✦</span><strong>${emptyTaskTitle()}</strong><small>${emptyTaskCopy()}</small><button type="button" class="secondary-button empty-add-task">Add a task</button></div>`;
 
   document.querySelectorAll("[data-task-filter]").forEach((button) => {
@@ -682,6 +690,7 @@ function showView(name) {
 function openTaskDialog() {
   const form = el("taskForm");
   form.reset();
+  el("taskForm").querySelector(".task-optional-fields").open = false;
   el("taskDueDate").value = selectedDate;
   el("taskDueTime").value = nextSuggestedTime();
   el("taskDialog").showModal();
@@ -706,16 +715,11 @@ document.querySelectorAll("[data-open-view]").forEach((button) => {
   button.addEventListener("click", () => showView(button.dataset.openView));
 });
 
-function shiftDate(amount) {
-  const date = dateFromKey(selectedDate);
-  date.setDate(date.getDate() + amount);
-  selectedDate = dateKey(date);
-  renderToday();
-  renderWeek();
-}
-
-el("previousDay").addEventListener("click", () => shiftDate(-1));
-el("nextDay").addEventListener("click", () => shiftDate(1));
+el("openDatePicker").addEventListener("click", () => {
+  const picker = el("selectedDate");
+  if (typeof picker.showPicker === "function") picker.showPicker();
+  else picker.click();
+});
 el("jumpToday").addEventListener("click", () => {
   selectedDate = dateKey(new Date());
   renderToday();
@@ -920,7 +924,6 @@ el("saveCompass").addEventListener("click", () => {
 });
 
 const dialog = el("backupDialog");
-el("backupBtn").addEventListener("click", () => dialog.showModal());
 el("closeDialog").addEventListener("click", () => dialog.close());
 el("exportBtn").addEventListener("click", () => {
   const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });

@@ -1,4 +1,4 @@
-const CACHE = "the-steward-shell-v6";
+const CACHE = "the-steward-shell-v7";
 const FILES = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
