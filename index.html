@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#183e32">
+  <meta name="theme-color" content="#39336f">
   <meta name="description" content="A local-first daily planner for thoughtful daily planning, weekly reviews, and quarterly goals.">
   <title>My 2027 Planner</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -14,7 +14,7 @@
   <div class="app-shell">
     <header class="topbar">
       <a class="brand" href="#" aria-label="My 2027 Planner home">
-        <span class="brand-mark">S</span>
+        <span class="brand-mark" aria-hidden="true">✳</span>
         <span><strong>MY 2027 PLANNER</strong><small>Live intentionally.</small></span>
       </a>
       <button id="backupBtn" class="icon-button" title="Backup and restore" aria-label="Backup and restore">⇧</button>
@@ -41,6 +41,15 @@
             <span id="dayScore">0%</span>
             <small>in motion</small>
           </div>
+          <svg class="hero-art" viewBox="0 0 220 220" aria-hidden="true">
+            <circle class="hero-art-orbit" cx="110" cy="110" r="77"/>
+            <circle class="hero-art-orbit hero-art-orbit--inner" cx="110" cy="110" r="55"/>
+            <path class="hero-art-sun" d="M111 45c4 30 17 42 46 46-29 5-42 17-46 47-5-30-17-42-47-47 30-4 42-16 47-46Z"/>
+            <circle class="hero-art-dot" cx="45" cy="133" r="7"/>
+            <circle class="hero-art-dot hero-art-dot--pink" cx="166" cy="63" r="5"/>
+            <path class="hero-art-spark" d="M166 142v19m-9-10h18"/>
+            <path class="hero-art-spark hero-art-spark--small" d="M60 67v13m-6-6h13"/>
+          </svg>
         </div>
 
         <section class="panel focus-panel">
