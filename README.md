@@ -1,4 +1,4 @@
-# The Steward — 2027 Planner
+# MY 2027 Planner
 
 A lightweight, installable daily planner for phone and desktop. It is inspired by the ideas of defining your direction, planning by life roles, protecting important work, and reflecting regularly.
 
