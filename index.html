@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#39336f">
+  <meta name="theme-color" content="#f5d6cd">
   <meta name="description" content="A local-first daily planner for thoughtful daily planning, weekly reviews, and quarterly goals.">
   <title>My 2027 Planner</title>
   <link rel="manifest" href="manifest.webmanifest">
@@ -15,7 +15,7 @@
     <header class="topbar">
       <a class="brand" href="#" aria-label="My 2027 Planner home">
         <span class="brand-mark" aria-hidden="true">✳</span>
-        <span><strong>MY 2027 PLANNER</strong><small>Live intentionally.</small></span>
+        <span><small id="greetingDay">GOOD MORNING</small><strong>My day, my pace.</strong></span>
       </a>
       <button id="backupBtn" class="icon-button" title="Backup and restore" aria-label="Backup and restore">⇧</button>
     </header>
@@ -31,15 +31,26 @@
           <button id="jumpToday" class="text-button" type="button">Today</button>
           </div>
         </div>
-        <div class="hero">
+        <div id="dateStrip" class="date-strip" aria-label="Choose a day this week"></div>
+        <div class="dashboard-title">
+          <p class="eyebrow">A FRESH PAGE, A FRESH START</p>
+          <h1>Let’s make<br><em>today productive.</em></h1>
+        </div>
+        <div class="hero progress-card">
           <div>
-            <p class="eyebrow light">YOUR 2027, ONE DAY AT A TIME</p>
-            <h1>Make a little<br><em>momentum.</em></h1>
-            <p class="hero-copy">You don't need a perfect day. Just a next step that matters.</p>
+            <p class="eyebrow light">TODAY’S PROGRESS</p>
+            <div class="progress-stats">
+              <span><b id="progressTodo">0</b><small>To do</small></span>
+              <span><b id="progressDoing">0</b><small>In progress</small></span>
+              <span><b id="progressDone">0</b><small>Done</small></span>
+            </div>
           </div>
-          <div class="hero-score" aria-live="polite">
+          <div class="hero-score" aria-live="polite" role="img" aria-label="Daily completion progress">
+            <svg class="progress-ring" viewBox="0 0 100 100" aria-hidden="true">
+              <circle class="progress-ring-track" cx="50" cy="50" r="42"></circle>
+              <circle id="progressRingFill" class="progress-ring-fill" cx="50" cy="50" r="42"></circle>
+            </svg>
             <span id="dayScore">0%</span>
-            <small>in motion</small>
           </div>
           <svg class="hero-art" viewBox="0 0 220 220" aria-hidden="true">
             <circle class="hero-art-orbit" cx="110" cy="110" r="77"/>
@@ -52,23 +63,32 @@
           </svg>
         </div>
 
-        <section class="panel focus-panel">
+        <section class="panel task-panel">
           <div class="section-heading">
-            <div><p class="eyebrow">A TINY POCKET OF FOCUS</p><h2 id="focusClock">25:00</h2></div>
-            <span class="step-tag">ONE THING</span>
+            <div><p class="eyebrow">YOUR DAY, IN MOTION</p><h2>Today’s tasks</h2></div>
+            <div class="task-heading-actions"><button id="viewAllTasks" class="view-all-button" type="button">View all</button><button id="openTaskDialog" class="add-task-button" type="button" aria-label="Add a task">＋</button></div>
           </div>
-          <p class="muted small">Pick one task. Give it 25 minutes. Your phone can wait; it has terrible priorities.</p>
-          <div class="focus-controls"><button class="primary-button" id="focusStart" type="button">Start a focus sprint</button><button class="text-button" id="focusReset" type="button">Reset</button></div>
+          <div class="task-filters" role="tablist" aria-label="Filter today's tasks">
+            <button class="task-filter active" role="tab" aria-selected="true" type="button" data-task-filter="todo">To Do <span id="filterTodoCount">0</span></button>
+            <button class="task-filter" role="tab" aria-selected="false" type="button" data-task-filter="in-progress">In Progress <span id="filterDoingCount">0</span></button>
+            <button class="task-filter" role="tab" aria-selected="false" type="button" data-task-filter="done">Done <span id="filterDoneCount">0</span></button>
+            <button class="task-filter" role="tab" aria-selected="false" type="button" data-task-filter="all">All</button>
+          </div>
+          <div id="taskList" class="task-list"></div>
         </section>
 
-        <section class="panel alignment-panel">
+        <details class="panel tucked-panel">
+          <summary><span><span class="eyebrow">KEEP YOUR FOCUS</span><strong>Intention & Big Three</strong></span><span aria-hidden="true">＋</span></summary>
           <div class="section-heading"><div><p class="eyebrow">SET YOUR COMPASS</p><h2>What would make today feel good?</h2></div></div>
           <label>Today's intention<textarea id="intention" rows="2" placeholder="Show up with patience. Finish the proposal. Take a proper lunch."></textarea></label>
           <label>One thing I'm not giving my energy to<input id="avoid" placeholder="e.g. doom-scrolling before my first priority"></label>
           <button class="text-button" id="saveAlignment" type="button">Save my intention <span aria-hidden="true">↗</span></button>
-        </section>
+          <div class="section-heading subheading"><div><p class="eyebrow">THE BIG THREE</p><h2>Three things that matter</h2></div></div>
+          <div id="bigThree" class="big-three"></div>
+        </details>
 
-        <section class="panel brain-panel">
+        <details class="panel tucked-panel brain-panel">
+          <summary><span><span class="eyebrow">CLEAR YOUR HEAD</span><strong>Brain dump</strong></span><span aria-hidden="true">＋</span></summary>
           <div class="section-heading"><div><p class="eyebrow">GET IT OUT OF YOUR HEAD</p><h2>Brain dump</h2></div><span class="step-tag">SORT IT</span></div>
           <p class="muted small">One thought per line. We'll give every task a place: today, this week, delegate, or delete.</p>
           <form id="brainDumpForm">
@@ -79,30 +99,10 @@
           <div id="brainBoard" class="brain-board"></div>
           <div id="deletedShelf" class="deleted-shelf"></div>
           <div id="delegatedShelf" class="delegated-shelf"></div>
-        </section>
+        </details>
 
-        <section class="panel">
-          <div class="section-heading"><div><p class="eyebrow">THE BIG THREE</p><h2>Three things that matter</h2></div><span class="step-tag">NO MORE</span></div>
-          <p class="muted small">A short list is a kind list. These are outcomes, not a contest.</p>
-          <div id="bigThree" class="big-three"></div>
-        </section>
-
-        <section class="panel">
-          <div class="section-heading"><div><p class="eyebrow">YOUR NEXT MOVES</p><h2>Today's task list</h2></div><span class="step-tag" id="taskCount">0 TASKS</span></div>
-          <form id="taskForm" class="inline-form">
-            <input id="taskInput" required maxlength="120" placeholder="Add one next action…">
-            <select id="taskRole" aria-label="Life role">
-              <option value="Personal">Personal</option><option value="Spiritual">Spiritual</option><option value="Professional">Professional</option><option value="Church">Church</option><option value="Family">Family</option><option value="Finance">Finance</option><option value="Wellbeing">Wellbeing</option>
-            </select>
-            <select id="taskDuration" aria-label="Estimated time">
-              <option value="25">25 min</option><option value="45" selected>45 min</option><option value="60">60 min</option><option value="90">90 min</option><option value="120">2 × 60</option>
-            </select>
-            <button class="primary-button" type="submit">Add <span aria-hidden="true">＋</span></button>
-          </form>
-          <div id="taskList" class="task-list"></div>
-        </section>
-
-        <section class="panel schedule-panel">
+        <details class="panel tucked-panel schedule-panel">
+          <summary><span><span class="eyebrow">MAKE ROOM FOR THE IMPORTANT</span><strong>Shape your day</strong></span><span aria-hidden="true">＋</span></summary>
           <div class="section-heading"><div><p class="eyebrow">MAKE ROOM FOR THE IMPORTANT</p><h2>Shape your day</h2></div><span class="step-tag">MAX 90 MIN</span></div>
           <p class="muted small">We'll put a deep-work block at your energy peak and add breathing room between tasks.</p>
           <div class="schedule-settings">
@@ -111,17 +111,18 @@
           </div>
           <button class="secondary-button" id="buildSchedule" type="button">Build my time-blocked day <span aria-hidden="true">✦</span></button>
           <div id="scheduleList" class="schedule-list"></div>
-        </section>
+        </details>
 
-        <section class="panel">
+        <details class="panel tucked-panel">
+          <summary><span><span class="eyebrow">WHEN YOU’RE READY</span><strong>Evening reflection</strong></span><span aria-hidden="true">＋</span></summary>
           <details class="evening-review">
-            <summary><span><span class="eyebrow">WHEN YOU'RE READY</span><strong>Give the day a kind ending</strong></span><span aria-hidden="true">＋</span></summary>
+            <summary><span><strong>Give the day a kind ending</strong></span></summary>
             <label>What went well?<textarea id="reviewWin" rows="2" placeholder="Record progress, however small."></textarea></label>
             <label>What did I postpone, and why?<textarea id="reviewMiss" rows="2" placeholder="Look for the cause, without the self-roast."></textarea></label>
             <label>What will I carry into tomorrow?<textarea id="reviewLearn" rows="2" placeholder="One lesson or adjustment."></textarea></label>
             <button class="text-button" id="saveReview" type="button">Save my reflection</button>
           </details>
-        </section>
+        </details>
       </section>
 
       <section id="view-week" class="view">
@@ -193,17 +194,50 @@
         </section>
         <section class="panel"><p class="eyebrow">COVEY-INSPIRED CHECK</p><h2>Is this a priority or just noise?</h2><p class="muted">Before accepting a commitment, ask whether it is important, whether it aligns with your roles, and what you would have to stop doing to make room for it.</p></section>
       </section>
+
+      <section id="view-more" class="view">
+        <div class="page-intro"><p class="eyebrow">YOUR PERSONAL SPACE</p><h1>A little more<br><em>you.</em></h1><p class="muted">Reflection, purpose, and everything that helps your plans feel like yours.</p></div>
+        <section class="panel more-links">
+          <button type="button" data-open-view="journal"><span>✎</span><span><strong>Journal</strong><small>Daily reflections and decisions</small></span><b>→</b></button>
+          <button type="button" data-open-view="compass"><span>⌖</span><span><strong>Your compass</strong><small>Mission, values, and long-term vision</small></span><b>→</b></button>
+          <button type="button" id="openBackupFromMore"><span>⇧</span><span><strong>Backup & restore</strong><small>Your plans stay on this device</small></span><b>→</b></button>
+        </section>
+        <section class="panel focus-panel">
+          <div class="section-heading"><div><p class="eyebrow">A TINY POCKET OF FOCUS</p><h2 id="focusClock">25:00</h2></div><span class="step-tag">ONE THING</span></div>
+          <p class="muted small">A 25-minute sprint. One task, one small win.</p>
+          <div class="focus-controls"><button class="primary-button" id="focusStart" type="button">Start a focus sprint</button><button class="text-button" id="focusReset" type="button">Reset</button></div>
+        </section>
+      </section>
     </main>
 
     <nav class="bottom-nav" aria-label="Main navigation">
-      <button class="nav-item selected" data-view="today"><span>✦</span>Today</button>
-      <button class="nav-item" data-view="week"><span>▦</span>Week</button>
-      <button class="nav-item" data-view="quarter"><span>◎</span>Quarters</button>
-      <button class="nav-item" data-view="progress"><span>↗</span>Progress</button>
-      <button class="nav-item" data-view="journal"><span>✎</span>Journal</button>
-      <button class="nav-item" data-view="compass"><span>⌖</span>Compass</button>
+      <button class="nav-item selected" data-view="today"><span>⌂</span>Home</button>
+      <button class="nav-item" data-view="week"><span>▦</span>Schedule</button>
+      <button class="nav-item" data-view="quarter"><span>◷</span>Goals</button>
+      <button class="nav-item" data-view="progress"><span>◉</span>Habits</button>
+      <button class="nav-item" data-view="more"><span>•••</span>More</button>
     </nav>
   </div>
+
+  <dialog id="taskDialog" class="task-dialog">
+    <form id="taskForm">
+      <div class="dialog-head"><div><p class="eyebrow">MAKE IT REAL</p><h2>Add new task</h2></div><button id="closeTaskDialog" class="icon-button" type="button" aria-label="Close">×</button></div>
+      <label>Task title<input id="taskInput" required maxlength="120" placeholder="What needs to get done?"></label>
+      <label>Description<textarea id="taskDescription" rows="2" placeholder="A little context helps future you."></textarea></label>
+      <div class="task-form-grid">
+        <label>Due date<input id="taskDueDate" type="date" required></label>
+        <label>Time<input id="taskDueTime" type="time"></label>
+      </div>
+      <div class="task-form-grid">
+        <label>Priority<select id="taskPriority"><option value="medium">Medium</option><option value="low">Low</option><option value="high">High</option></select></label>
+        <label>Time needed<select id="taskDuration"><option value="25">25 min</option><option value="45" selected>45 min</option><option value="60">60 min</option><option value="90">90 min</option><option value="120">2 × 60 min</option></select></label>
+      </div>
+      <label>Life area<select id="taskRole"><option value="Personal">Personal</option><option value="Spiritual">Spiritual</option><option value="Professional">Professional</option><option value="Church">Church</option><option value="Family">Family</option><option value="Finance">Finance</option><option value="Wellbeing">Wellbeing</option></select></label>
+      <label>Project<input id="taskProject" maxlength="60" placeholder="e.g. Website refresh"></label>
+      <label>Tags<input id="taskTags" maxlength="100" placeholder="Add tags, separated by commas"></label>
+      <button class="primary-button full" type="submit">Create task <span aria-hidden="true">✦</span></button>
+    </form>
+  </dialog>
 
   <dialog id="backupDialog">
     <div class="dialog-head"><h2>Data & backup</h2><button id="closeDialog" class="icon-button">×</button></div>

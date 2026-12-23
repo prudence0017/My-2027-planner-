@@ -2,11 +2,13 @@
 
 A lightweight, installable daily planner for phone and desktop. It is inspired by the ideas of defining your direction, planning by life roles, protecting important work, and reflecting regularly.
 
+The mobile home screen is designed as a quick daily dashboard: progress at a glance, a week strip, status filters, and schedule-style task cards. Add tasks with details in the task sheet; open the other planning tools when you need more space.
+
 ## Plan with it
 
 - **Today:** sort a brain dump into Today, This week, Delegate, or a reversible Delete shelf; tag the one task that makes the rest easier; shape a time-blocked day around your energy peak; and try a 25-minute focus sprint.
 - **Week:** set role-based priorities, keep a separate weekly action list, then answer three short review questions to create next week's top three.
-- **Daily rhythm:** set an intention, choose three meaningful outcomes, track tasks, and open an optional evening reflection when you're ready.
+- **Daily rhythm:** use the weekday strip, progress ring, and status filters to scan the day; add tasks with a title, description, due date/time, priority, project, and tags. Set an intention, choose three meaningful outcomes, and open an optional evening reflection when you're ready.
 - **Quarters:** shape four 90-day goals with a theme, clear evidence of success, lead measures, and milestones.
 - **Progress:** track repeatable daily practices without treating missed days as a verdict.
 - **Journal:** keep daily reflections, decision notes, and quarterly reflections.

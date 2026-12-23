@@ -11,6 +11,7 @@ const roles = [
 const quarterNames = ["January – March", "April – June", "July – September", "October – December"];
 let selectedDate = dateKey(new Date());
 let selectedQuarter = 1;
+let taskFilter = "todo";
 let dataLoadError = false;
 let focusSeconds = 25 * 60;
 let focusInterval = null;
@@ -75,7 +76,12 @@ function normalize(saved) {
       schedule: Array.isArray(savedDay.schedule) ? savedDay.schedule : null
     }];
   }));
-  normalized.tasks = Array.isArray(saved.tasks) ? saved.tasks : [];
+  normalized.tasks = Array.isArray(saved.tasks) ? saved.tasks.map((task) => {
+    const status = ["todo", "in-progress", "done"].includes(task.status)
+      ? task.status
+      : task.done ? "done" : "todo";
+    return { ...task, status, done: status === "done" };
+  }) : [];
   normalized.brainDump = Array.isArray(saved.brainDump) ? saved.brainDump : [];
   normalized.habits = Array.isArray(saved.habits) ? saved.habits : [];
   normalized.journal = Array.isArray(saved.journal) ? saved.journal : [];
@@ -181,6 +187,8 @@ function createId() {
 function renderToday() {
   const current = day();
   const date = dateFromKey(selectedDate);
+  const hour = new Date().getHours();
+  el("greetingDay").textContent = hour < 12 ? "GOOD MORNING" : hour < 17 ? "GOOD AFTERNOON" : "GOOD EVENING";
   el("todayDate").textContent = date.toLocaleDateString(undefined, {
     weekday: "long",
     day: "numeric",
@@ -195,7 +203,7 @@ function renderToday() {
   el("reviewLearn").value = current.reviewLearn;
   el("energyPeak").value = current.energyPeak;
   el("scheduleBuffer").value = String(current.bufferMinutes);
-  el("dayScore").textContent = `${dailyProgress()}%`;
+  renderDateStrip();
   el("bigThree").innerHTML = current.big.map((value, index) => `
     <div class="priority-row">
       <b>0${index + 1}</b>
@@ -208,21 +216,60 @@ function renderToday() {
     });
   });
 
-  const tasks = data.tasks.filter((task) => task.date === selectedDate);
-  el("taskList").innerHTML = tasks.length ? tasks.map((task) => `
-    <div class="task-row">
-      <input type="checkbox" data-task="${escapeHtml(task.id)}" ${task.done ? "checked" : ""} aria-label="Mark ${escapeHtml(task.text)} complete">
-      <div class="task-main ${task.done ? "done" : ""}">${escapeHtml(task.text)}<span class="task-meta">${escapeHtml(task.role)}</span></div>
-      <button class="unlock-btn ${current.unlockTaskId === task.id ? "is-unlock" : ""}" data-unlock-task="${escapeHtml(task.id)}" aria-label="Mark as the task that makes the rest easier" title="This makes the rest easier">✦</button>
-      <button class="delete-btn" data-delete-task="${escapeHtml(task.id)}" aria-label="Delete task">×</button>
-    </div>`).join("") : '<p class="muted small">No tasks yet. Add one meaningful next action.</p>';
-  el("taskCount").textContent = `${tasks.filter((task) => !task.done).length} LEFT`;
+  const allTasks = data.tasks.filter((task) => task.date === selectedDate);
+  const counts = {
+    todo: allTasks.filter((task) => task.status === "todo").length,
+    doing: allTasks.filter((task) => task.status === "in-progress").length,
+    done: allTasks.filter((task) => task.status === "done").length
+  };
+  el("filterTodoCount").textContent = counts.todo;
+  el("filterDoingCount").textContent = counts.doing;
+  el("filterDoneCount").textContent = counts.done;
+  el("progressTodo").textContent = counts.todo;
+  el("progressDoing").textContent = counts.doing;
+  el("progressDone").textContent = counts.done;
+  const totalDone = counts.todo + counts.doing + counts.done;
+  const progress = totalDone ? Math.round(counts.done / totalDone * 100) : 0;
+  el("dayScore").textContent = `${progress}%`;
+  el("progressRingFill").style.strokeDashoffset = String(264 - (264 * progress / 100));
 
-  document.querySelectorAll("[data-task]").forEach((checkbox) => {
-    checkbox.addEventListener("change", () => {
-      const task = data.tasks.find((item) => item.id === checkbox.dataset.task);
+  const visibleTasks = allTasks
+    .filter((task) => taskFilter === "all" || task.status === taskFilter)
+    .sort((a, b) => (a.dueTime || "99:99").localeCompare(b.dueTime || "99:99"));
+  el("taskList").innerHTML = visibleTasks.length ? visibleTasks.map((task) => `
+    <article class="task-card ${task.status === "done" ? "task-card--done" : ""}">
+      <time class="task-time">${escapeHtml(formatTaskTime(task.dueTime))}</time>
+      <div class="task-card-body">
+        <div class="task-card-title">${escapeHtml(task.text)}</div>
+        ${task.description ? `<p>${escapeHtml(task.description)}</p>` : ""}
+        <div class="task-card-meta">
+          ${task.project ? `<span class="project-tag">▣ ${escapeHtml(task.project)}</span>` : `<span class="project-tag">${escapeHtml(task.role || "Personal")}</span>`}
+          <span class="priority-tag priority-tag--${escapeHtml(task.priority || "medium")}">${escapeHtml(task.priority || "medium")}</span>
+          ${(Array.isArray(task.tags) ? task.tags : []).slice(0, 2).map((tag) => `<span class="task-tag">${escapeHtml(tag)}</span>`).join("")}
+        </div>
+      </div>
+      <button class="task-status task-status--${escapeHtml(task.status)}" data-cycle-status="${escapeHtml(task.id)}" type="button" aria-label="Status: ${task.status === "done" ? "done" : task.status === "in-progress" ? "in progress" : "to do"}. Tap to change ${escapeHtml(task.text)}" title="Tap to change task status">
+        ${task.status === "done" ? "✓" : task.status === "in-progress" ? "•••" : "○"}
+      </button>
+      <button class="unlock-btn ${current.unlockTaskId === task.id ? "is-unlock" : ""}" data-unlock-task="${escapeHtml(task.id)}" type="button" aria-label="Mark as the task that makes the rest easier" title="This makes the rest easier">✦</button>
+      <button class="delete-btn task-delete" data-delete-task="${escapeHtml(task.id)}" type="button" aria-label="Delete ${escapeHtml(task.text)}">×</button>
+    </article>`).join("") : `<div class="empty-tasks"><span>✦</span><strong>${emptyTaskTitle()}</strong><small>${emptyTaskCopy()}</small><button type="button" class="secondary-button empty-add-task">Add a task</button></div>`;
+
+  document.querySelectorAll("[data-task-filter]").forEach((button) => {
+    button.classList.toggle("active", button.dataset.taskFilter === taskFilter);
+    button.setAttribute("aria-selected", String(button.dataset.taskFilter === taskFilter));
+    button.addEventListener("click", () => {
+      taskFilter = button.dataset.taskFilter;
+      renderToday();
+    });
+  });
+  document.querySelectorAll("[data-cycle-status]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const task = data.tasks.find((item) => item.id === button.dataset.cycleStatus);
       if (!task) return;
-      task.done = checkbox.checked;
+      const sequence = ["todo", "in-progress", "done"];
+      task.status = sequence[(sequence.indexOf(task.status) + 1) % sequence.length];
+      task.done = task.status === "done";
       current.schedule = null;
       persist();
       renderToday();
@@ -237,6 +284,7 @@ function renderToday() {
       renderToday();
     });
   });
+  document.querySelectorAll(".empty-add-task").forEach((button) => button.addEventListener("click", openTaskDialog));
   document.querySelectorAll("[data-unlock-task]").forEach((button) => {
     button.addEventListener("click", () => {
       current.unlockTaskId = current.unlockTaskId === button.dataset.unlockTask ? "" : button.dataset.unlockTask;
@@ -246,6 +294,50 @@ function renderToday() {
   });
   renderBrainBoard();
   renderSchedule();
+}
+
+function renderDateStrip() {
+  const selected = dateFromKey(selectedDate);
+  const start = new Date(selected);
+  start.setDate(start.getDate() - ((start.getDay() + 6) % 7));
+  el("dateStrip").innerHTML = Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(start);
+    date.setDate(start.getDate() + index);
+    const key = dateKey(date);
+    const selectedClass = key === selectedDate ? "active" : "";
+    return `<button type="button" class="date-chip ${selectedClass}" data-date="${key}">
+      <span>${date.toLocaleDateString(undefined, { weekday: "short" })}</span><b>${date.getDate()}</b>
+    </button>`;
+  }).join("");
+  document.querySelectorAll("[data-date]").forEach((button) => {
+    button.addEventListener("click", () => {
+      selectedDate = button.dataset.date;
+      taskFilter = "todo";
+      renderToday();
+      renderWeek();
+    });
+  });
+}
+
+function formatTaskTime(value) {
+  if (!value) return "Anytime";
+  const [hours, minutes] = value.split(":").map(Number);
+  return new Date(2000, 0, 1, hours, minutes).toLocaleTimeString(undefined, {
+    hour: "numeric",
+    minute: "2-digit"
+  });
+}
+
+function emptyTaskTitle() {
+  return taskFilter === "todo" ? "A little breathing room" :
+    taskFilter === "in-progress" ? "Nothing in progress yet" :
+    taskFilter === "done" ? "Your wins will show up here" : "Your day is wide open";
+}
+
+function emptyTaskCopy() {
+  return taskFilter === "done" ? "Finish one thing and give yourself credit." :
+    taskFilter === "in-progress" ? "Pick a task and tap its status to get moving." :
+    "Add your next meaningful action whenever you're ready.";
 }
 
 function dailyProgress() {
@@ -312,7 +404,7 @@ function renderBrainBoard() {
     button.addEventListener("click", () => {
       const item = data.brainDump.find((entry) => entry.id === button.dataset.promoteDay);
       if (!item) return;
-      const task = { id: createId(), text: item.text, role: "Personal", date: selectedDate, done: false, duration: 45 };
+      const task = { id: createId(), text: item.text, role: "Personal", date: selectedDate, done: false, status: "todo", duration: 45 };
       data.tasks.push(task);
       if (day().unlockItemId === item.id) day().unlockTaskId = task.id;
       data.brainDump = data.brainDump.filter((entry) => entry.id !== item.id);
@@ -573,7 +665,8 @@ const renderers = {
   quarter: renderQuarters,
   progress: renderProgress,
   journal: renderJournal,
-  compass: renderCompass
+  compass: renderCompass,
+  more: () => {}
 };
 
 function showView(name) {
@@ -586,8 +679,31 @@ function showView(name) {
   window.scrollTo(0, 0);
 }
 
+function openTaskDialog() {
+  const form = el("taskForm");
+  form.reset();
+  el("taskDueDate").value = selectedDate;
+  el("taskDueTime").value = nextSuggestedTime();
+  el("taskDialog").showModal();
+  window.setTimeout(() => el("taskInput").focus(), 50);
+}
+
+function nextSuggestedTime() {
+  const tasks = data.tasks.filter((task) => task.date === selectedDate && task.dueTime);
+  if (!tasks.length) return "09:00";
+  const lastTime = Math.max(...tasks.map((task) => {
+    const [hour, minute] = task.dueTime.split(":").map(Number);
+    return hour * 60 + minute;
+  }));
+  const next = Math.min(23 * 60 + 30, lastTime + 60);
+  return `${String(Math.floor(next / 60)).padStart(2, "0")}:${String(next % 60).padStart(2, "0")}`;
+}
+
 document.querySelectorAll(".nav-item").forEach((button) => {
   button.addEventListener("click", () => showView(button.dataset.view));
+});
+document.querySelectorAll("[data-open-view]").forEach((button) => {
+  button.addEventListener("click", () => showView(button.dataset.openView));
 });
 
 function shiftDate(amount) {
@@ -637,6 +753,21 @@ el("saveAlignment").addEventListener("click", () => {
   Object.assign(day(), { intention: el("intention").value, avoid: el("avoid").value });
   if (persist()) toast("Alignment saved");
 });
+el("intention").addEventListener("input", (event) => {
+  day().intention = event.target.value;
+  persist();
+});
+el("avoid").addEventListener("input", (event) => {
+  day().avoid = event.target.value;
+  persist();
+});
+el("openTaskDialog").addEventListener("click", openTaskDialog);
+el("viewAllTasks").addEventListener("click", () => {
+  taskFilter = "all";
+  renderToday();
+});
+el("closeTaskDialog").addEventListener("click", () => el("taskDialog").close());
+el("openBackupFromMore").addEventListener("click", () => el("backupDialog").showModal());
 function paintFocusClock() {
   const minutes = Math.floor(focusSeconds / 60);
   const seconds = focusSeconds % 60;
@@ -685,17 +816,28 @@ el("taskForm").addEventListener("submit", (event) => {
   event.preventDefault();
   const text = el("taskInput").value.trim();
   if (!text) return;
-  day().schedule = null;
+  const dueDate = el("taskDueDate").value || selectedDate;
+  const taskId = createId();
+  const tags = el("taskTags").value.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 8);
   data.tasks.push({
-    id: createId(),
+    id: taskId,
     text,
+    description: el("taskDescription").value.trim(),
     role: el("taskRole").value,
-    date: selectedDate,
+    date: dueDate,
+    dueTime: el("taskDueTime").value,
+    priority: el("taskPriority").value,
+    project: el("taskProject").value.trim(),
+    tags,
     done: false,
+    status: "todo",
     duration: Number(el("taskDuration").value) || 45
   });
-  el("taskInput").value = "";
+  selectedDate = dueDate;
+  taskFilter = "todo";
+  day().schedule = null;
   persist();
+  el("taskDialog").close();
   renderToday();
 });
 el("saveReview").addEventListener("click", () => {
