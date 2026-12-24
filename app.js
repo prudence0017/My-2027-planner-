@@ -1,13 +1,4 @@
 const KEY = "thesteward.v1";
-const roles = [
-  "Spiritual life",
-  "Personal development",
-  "Pastor / department leadership",
-  "Family & friends",
-  "Professional / pharmacy",
-  "Forex & church finance",
-  "Exercise & wellbeing"
-];
 const quarterNames = ["January – March", "April – June", "July – September", "October – December"];
 let selectedDate = dateKey(new Date());
 let selectedQuarter = 1;
@@ -96,6 +87,11 @@ function normalize(saved) {
       ? saved.quarters.find((savedQuarter) => savedQuarter.id === quarter.id) || {}
       : {})
   }));
+  normalized.quarters.forEach((quarter) => {
+    const typed = (quarter.quests || []).map((quest) => quest.text).filter(Boolean);
+    if (typed.length) quarter.goal = [quarter.goal, ...typed].filter(Boolean).join("\n");
+    delete quarter.quests;
+  });
   normalized.compass = { ...base.compass, ...(saved.compass || {}) };
   normalized.weeks = saved.weeks && typeof saved.weeks === "object" ? saved.weeks : {};
 
@@ -229,26 +225,63 @@ function renderFocusTotals() {
   el("focusTotals").textContent = `${focusMinutes([selectedDate])} min this day · ${focusMinutes(weekDays(selectedDate))} min this week`;
 }
 
-function quarterOf(key) {
-  return data.quarters[Math.floor(dateFromKey(key).getMonth() / 3)];
-}
-
-// Plans are for 2027, so before then the check looks at Q1.
-function renderQuestCheck() {
-  const quarter = selectedDate < "2027-01-01" ? data.quarters[0] : quarterOf(selectedDate);
-  const quests = (quarter.quests || []).map((quest, index) => ({ ...quest, index })).filter((quest) => quest.text);
-  const options = [["", "Not checked"], ["on", "On track"], ["off", "Off track"], ["done", "Done"]];
-  const week = getWeek();
-  el("questCheck").innerHTML = `<p class="morning-label">Q${quarter.id} quests: are you on track?</p>` + (quests.length
-    ? quests.map((quest) => `<label>${escapeHtml(quest.text)}<select data-check="${quarter.id}-${quest.index}">${options.map(([value, label]) =>
-      `<option value="${value}" ${(week.checks?.[`${quarter.id}-${quest.index}`] || "") === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>`).join("")
-    : '<p class="muted small">Add your quests under Goals.</p>');
+function renderWeekEvidence() {
   const days = weekDays(selectedDate);
   const done = data.tasks.filter((task) => days.includes(task.date) && task.status === "done").length;
   el("weekEvidence").textContent = `This week: ${done} ${done === 1 ? "task" : "tasks"} done, ${focusMinutes(days)} minutes of focus logged.`;
 }
 
+const routineSteps = [["prayer", "Prayer"], ["learning", "Learning or reading"], ["planning", "Planning or execution"]];
+let routineInterval = null;
+
+function setRoutine(key, step, done) {
+  day(key).routine = { ...day(key).routine, [step]: done };
+  persist();
+}
+
+function routineLabel(step) {
+  if (data.routineTimer?.step !== step) return "Start 20 min";
+  const seconds = Math.max(0, Math.ceil((data.routineTimer.endsAt - Date.now()) / 1000));
+  return `Stop ${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+function renderRoutine() {
+  const complete = new Set(Object.keys(data.days).filter((key) => routineSteps.every(([step]) => data.days[key].routine?.[step])));
+  const streak = habitStreak(complete);
+  el("routineStreak").textContent = streak ? `${streak}-day streak` : "Finish all three to start a streak.";
+  el("routineList").innerHTML = routineSteps.map(([step, name]) => `
+    <div class="routine-row">
+      <label><input type="checkbox" data-routine="${step}" ${day().routine?.[step] ? "checked" : ""}><span>${name}</span></label>
+      <button type="button" class="secondary-button" data-routine-timer="${step}">${routineLabel(step)}</button>
+    </div>`).join("");
+}
+
+// Ticks the step when its 20 minutes are up, even if the app was closed.
+function tickRoutine() {
+  const timer = data.routineTimer;
+  if (!timer) {
+    window.clearInterval(routineInterval);
+    routineInterval = null;
+    return;
+  }
+  if (Date.now() >= timer.endsAt) {
+    delete data.routineTimer;
+    setRoutine(timer.date, timer.step, true);
+    navigator.vibrate?.(500);
+    toast("20 minutes done. On to the next.");
+    renderRoutine();
+    return;
+  }
+  const button = document.querySelector(`[data-routine-timer="${timer.step}"]`);
+  if (button) button.textContent = routineLabel(timer.step);
+}
+
+function startRoutineTicking() {
+  if (!routineInterval) routineInterval = window.setInterval(tickRoutine, 500);
+}
+
 function renderToday() {
+  renderRoutine();
   renderBackupReminder();
   const current = day();
   const date = dateFromKey(selectedDate);
@@ -262,8 +295,6 @@ function renderToday() {
   }).toUpperCase();
   el("selectedDate").value = selectedDate;
   el("jumpToday").hidden = selectedDate === dateKey(new Date());
-  el("intention").value = current.intention;
-  el("avoid").value = current.avoid;
   el("reviewWin").value = current.reviewWin;
   el("reviewMiss").value = current.reviewMiss;
   el("reviewLearn").value = current.reviewLearn;
@@ -271,19 +302,6 @@ function renderToday() {
   el("scheduleBuffer").value = String(current.bufferMinutes);
   renderDateStrip();
   renderMorning();
-  el("bigThree").innerHTML = current.big.map((value, index) => `
-    <div class="priority-row">
-      <b>0${index + 1}</b>
-      <input data-big="${index}" value="${escapeHtml(value)}" placeholder="A meaningful outcome" aria-label="Important outcome ${index + 1}">
-    </div>`).join("");
-  document.querySelectorAll("[data-big]").forEach((input) => {
-    input.addEventListener("change", (event) => {
-      current.big[Number(event.target.dataset.big)] = event.target.value;
-      el("mainThing").value = current.big[0];
-      persist();
-    });
-  });
-
   const allTasks = data.tasks.filter((task) => task.date === selectedDate);
   renderCarryovers();
   const counts = {
@@ -325,7 +343,6 @@ function renderToday() {
       <details class="task-more">
         <summary aria-label="More actions for ${escapeHtml(task.text)}" title="More task actions">···</summary>
         <div class="task-more-menu">
-          <button class="unlock-btn ${current.unlockTaskId === task.id ? "is-unlock" : ""}" data-unlock-task="${escapeHtml(task.id)}" type="button">${current.unlockTaskId === task.id ? "★ Makes the rest easier" : "✦ Makes the rest easier"}</button>
           <button data-edit-task="${escapeHtml(task.id)}" type="button">Edit task</button>
           <button class="delete-btn task-delete" data-delete-task="${escapeHtml(task.id)}" type="button">Delete task</button>
         </div>
@@ -354,20 +371,12 @@ function renderToday() {
   document.querySelectorAll("[data-delete-task]").forEach((button) => {
     button.addEventListener("click", () => {
       data.tasks = data.tasks.filter((task) => task.id !== button.dataset.deleteTask);
-      if (current.unlockTaskId === button.dataset.deleteTask) current.unlockTaskId = "";
       current.schedule = null;
       persist();
       renderToday();
     });
   });
   document.querySelectorAll(".empty-add-task").forEach((button) => button.addEventListener("click", openTaskDialog));
-  document.querySelectorAll("[data-unlock-task]").forEach((button) => {
-    button.addEventListener("click", () => {
-      current.unlockTaskId = current.unlockTaskId === button.dataset.unlockTask ? "" : button.dataset.unlockTask;
-      persist();
-      renderToday();
-    });
-  });
   renderBrainBoard();
   renderSchedule();
 }
@@ -503,7 +512,6 @@ function renderBrainBoard() {
             ${item.bucket === "today" ? `<button type="button" class="brain-commit" data-promote-day="${escapeHtml(item.id)}">Add to today's list</button>` : ""}
             ${item.bucket === "week" ? `<button type="button" class="brain-commit" data-promote-week="${escapeHtml(item.id)}">Add to this week's list</button>` : ""}
             ${item.bucket === "delegate" ? `<button type="button" class="brain-commit" data-mark-delegated="${escapeHtml(item.id)}">${item.handedOff ? "Handed off ✓" : "Mark handed off"}</button>` : ""}
-            <button type="button" class="unlock-pick ${day().unlockItemId === item.id ? "is-unlock" : ""}" data-unlock-item="${escapeHtml(item.id)}">${day().unlockItemId === item.id ? "✦ Your unlock task" : "✦ Makes the rest easier"}</button>
           </div>`}`}
     </article>`;
   el("brainBoard").innerHTML = buckets.map((bucket) => {
@@ -519,14 +527,6 @@ function renderBrainBoard() {
       const item = data.brainDump.find((entry) => entry.id === button.dataset.brainId);
       if (!item) return;
       item.bucket = button.dataset.brainSort;
-      if (item.bucket === "delete" && day().unlockItemId === item.id) day().unlockItemId = "";
-      persist();
-      renderBrainBoard();
-    });
-  });
-  document.querySelectorAll("[data-unlock-item]").forEach((button) => {
-    button.addEventListener("click", () => {
-      day().unlockItemId = day().unlockItemId === button.dataset.unlockItem ? "" : button.dataset.unlockItem;
       persist();
       renderBrainBoard();
     });
@@ -537,7 +537,6 @@ function renderBrainBoard() {
       if (!item) return;
       const task = { id: createId(), text: item.text, role: "Personal", date: selectedDate, done: false, status: "todo", duration: 45 };
       data.tasks.push(task);
-      if (day().unlockItemId === item.id) day().unlockTaskId = task.id;
       data.brainDump = data.brainDump.filter((entry) => entry.id !== item.id);
       persist();
       renderToday();
@@ -606,7 +605,7 @@ function buildSchedule() {
     return { type: "task", text: task.text, start, end: start + lengthOf(task), duration: lengthOf(task), fixed: true };
   });
   const flexible = openTasks.filter((task) => !task.dueTime)
-    .sort((a, b) => Number(b.id === day().unlockTaskId) - Number(a.id === day().unlockTaskId));
+    .sort((a, b) => Number(b.priority === "high") - Number(a.priority === "high"));
   const blocks = [...fixed].sort((a, b) => a.start - b.start);
   let time = toMinutes(day().energyPeak);
   let deep = true;
@@ -659,10 +658,6 @@ function renderWeek() {
   end.setDate(end.getDate() + 6);
   const format = (date) => date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   el("weekRange").textContent = `${format(start)} – ${format(end)}`;
-  el("weeklyRoles").innerHTML = roles.map((role, index) => `
-    <div class="role-row">
-      <label>${escapeHtml(role)}<input data-role="${index}" value="${escapeHtml(currentWeek.roles[index] || "")}" placeholder="One important contribution this week…"></label>
-    </div>`).join("");
   el("weekDone").value = currentWeek.done || currentWeek.win || "";
   el("weekStuck").value = currentWeek.stuck || currentWeek.change || "";
   el("weekNext").value = currentWeek.next ?? currentWeek.top3.join("\n");
@@ -690,7 +685,7 @@ function renderWeek() {
     });
   });
   renderWeeklyReview(currentWeek);
-  renderQuestCheck();
+  renderWeekEvidence();
 }
 
 function escapeCalendarText(value) {
@@ -830,11 +825,7 @@ function fillQuarter() {
   el("quarterTheme").value = quarter.theme;
   el("quarterGoal").value = quarter.goal;
   el("quarterMeasure").value = quarter.measure;
-  el("quarterLead").value = quarter.lead;
   el("quarterMilestones").value = quarter.milestones;
-  document.querySelectorAll("[data-quest]").forEach((input) => {
-    input.value = quarter.quests?.[input.dataset.quest]?.text || "";
-  });
   const today = dateFromKey(dateKey(new Date()));
   const start = new Date(2027, (quarter.id - 1) * 3, 1);
   const end = new Date(2027, quarter.id * 3, 0);
@@ -1041,18 +1032,6 @@ el("brainDumpForm").addEventListener("submit", (event) => {
   toast(`${lines.length} ${lines.length === 1 ? "thing" : "things"} out of your head`);
 });
 
-el("saveAlignment").addEventListener("click", () => {
-  Object.assign(day(), { intention: el("intention").value, avoid: el("avoid").value });
-  if (persist()) toast("Alignment saved");
-});
-el("intention").addEventListener("input", (event) => {
-  day().intention = event.target.value;
-  persist();
-});
-el("avoid").addEventListener("input", (event) => {
-  day().avoid = event.target.value;
-  persist();
-});
 el("openTaskDialog").addEventListener("click", openTaskDialog);
 el("backupNow").addEventListener("click", () => el("exportBtn").click());
 document.querySelectorAll("[data-task-filter]").forEach((button) => {
@@ -1129,22 +1108,22 @@ el("focusAddForm").addEventListener("submit", (event) => {
   if (persist()) toast("Focus logged");
   renderFocusTotals();
 });
+el("routineList").addEventListener("change", (event) => {
+  setRoutine(selectedDate, event.target.dataset.routine, event.target.checked);
+  renderRoutine();
+});
+el("routineList").addEventListener("click", (event) => {
+  const step = event.target.dataset.routineTimer;
+  if (!step) return;
+  if (data.routineTimer?.step === step) delete data.routineTimer;
+  else data.routineTimer = { step, date: dateKey(new Date()), endsAt: Date.now() + 20 * 60 * 1000 };
+  persist();
+  renderRoutine();
+  startRoutineTicking();
+});
 el("mainThing").addEventListener("input", (event) => {
   day().big[0] = event.target.value;
-  document.querySelector('[data-big="0"]').value = event.target.value;
   persist();
-});
-el("questCheck").addEventListener("change", (event) => {
-  const week = getWeek();
-  week.checks = { ...week.checks, [event.target.dataset.check]: event.target.value };
-  persist();
-});
-document.querySelectorAll("[data-quest]").forEach((input) => {
-  input.addEventListener("input", () => {
-    const quarter = data.quarters.find((item) => item.id === selectedQuarter);
-    quarter.quests = Array.from(document.querySelectorAll("[data-quest]"), (field) => ({ text: field.value }));
-    persist();
-  });
 });
 el("buildSchedule").addEventListener("click", buildSchedule);
 el("energyPeak").addEventListener("change", (event) => {
@@ -1196,13 +1175,6 @@ el("saveReview").addEventListener("click", () => {
   });
   if (persist()) toast("Evening review saved");
 });
-el("saveWeek").addEventListener("click", () => {
-  const currentWeek = getWeek();
-  document.querySelectorAll("[data-role]").forEach((input) => {
-    currentWeek.roles[input.dataset.role] = input.value;
-  });
-  if (persist()) toast("Weekly priorities saved");
-});
 el("saveWeekReview").addEventListener("click", () => {
   const currentWeek = getWeek();
   currentWeek.done = el("weekDone").value.trim();
@@ -1224,7 +1196,6 @@ el("quarterForm").addEventListener("submit", (event) => {
     theme: el("quarterTheme").value,
     goal: el("quarterGoal").value,
     measure: el("quarterMeasure").value,
-    lead: el("quarterLead").value,
     milestones: el("quarterMilestones").value
   });
   if (persist()) {
@@ -1278,8 +1249,7 @@ function autosave(id, apply) {
 autosave("weekDone", (value) => { Object.assign(getWeek(), { done: value, win: value }); });
 autosave("weekStuck", (value) => { Object.assign(getWeek(), { stuck: value, change: value }); });
 autosave("weekNext", (value) => { getWeek().next = value; });
-autosave("weeklyRoles", (value, input) => { getWeek().roles[input.dataset.role] = value; });
-[["quarterTheme", "theme"], ["quarterGoal", "goal"], ["quarterMeasure", "measure"], ["quarterLead", "lead"], ["quarterMilestones", "milestones"]]
+[["quarterTheme", "theme"], ["quarterGoal", "goal"], ["quarterMeasure", "measure"], ["quarterMilestones", "milestones"]]
   .forEach(([id, field]) => autosave(id, (value) => { data.quarters.find((item) => item.id === selectedQuarter)[field] = value; }));
 ["mission", "values", "vision"].forEach((id) => autosave(id, (value) => { data.compass[id] = value; }));
 
@@ -1334,6 +1304,10 @@ if (!data.backupSince && !dataLoadError) {
 renderToday();
 renderWeek();
 renderProgress();
+if (data.routineTimer) {
+  startRoutineTicking();
+  tickRoutine();
+}
 // A sprint survives the app being closed.
 if (data.sprint) {
   if (data.sprint.endsAt > Date.now()) runSprint();

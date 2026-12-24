@@ -525,5 +525,7 @@ input, textarea, select { font-size: 16px; }
 .focus-add { display: flex; gap: 8px; margin-top: 10px; }
 .focus-add input { flex: 1; min-width: 0; margin: 0; }
 .focus-add .secondary-button { width: auto; }
-.quests { margin: 0; padding: 0; border: 0; }
-.quests legend { font-size: 13px; font-weight: 700; }
+.routine-row { display: flex; align-items: center; gap: 10px; border-top: 1px solid var(--line); }
+.routine-row label { display: flex; flex: 1; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-size: 14px; }
+.routine-row input { width: 22px; height: 22px; flex: 0 0 22px; margin: 0; }
+.routine-row .secondary-button { width: auto; min-width: 104px; font-variant-numeric: tabular-nums; }

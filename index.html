@@ -30,10 +30,6 @@
           </div>
         </div>
         <div id="dateStrip" class="date-strip" aria-label="Choose a day this week"></div>
-        <div class="dashboard-title">
-          <p class="eyebrow">A FRESH PAGE, A FRESH START</p>
-          <h1>Let’s make<br><em>today productive.</em></h1>
-        </div>
         <div class="hero progress-card">
           <div>
             <p class="eyebrow light">TODAY’S PROGRESS</p>
@@ -57,8 +53,15 @@
           </svg>
         </div>
 
+        <section class="panel routine-panel" aria-labelledby="routineTitle">
+          <p class="eyebrow">4:30 – 5:30 AM · 20/20/20</p>
+          <h2 id="routineTitle">Morning clarity routine</h2>
+          <p id="routineStreak" class="muted small"></p>
+          <div id="routineList"></div>
+        </section>
+
         <section class="panel morning-panel" aria-labelledby="morningTitle">
-          <p class="eyebrow">MORNING CHECK-IN</p>
+          <p class="eyebrow">TODAY'S FOCUS</p>
           <h2 id="morningTitle">What matters most?</h2>
           <p class="morning-label">This week's top 3</p>
           <ol id="weekTop3" class="morning-top3"></ol>
@@ -94,15 +97,6 @@
           <div id="taskList" class="task-list"></div>
         </section>
 
-        <details class="panel tucked-panel">
-          <summary><span><span class="eyebrow">KEEP YOUR FOCUS</span><strong>Intention & Big Three</strong></span><span aria-hidden="true">＋</span></summary>
-          <div class="section-heading"><div><p class="eyebrow">SET YOUR COMPASS</p><h2>What would make today feel good?</h2></div></div>
-          <label>Today's intention<textarea id="intention" rows="2" placeholder="Show up with patience. Finish the proposal. Take a proper lunch."></textarea></label>
-          <label>One thing I'm not giving my energy to<input id="avoid" placeholder="e.g. doom-scrolling before my first priority"></label>
-          <button class="text-button" id="saveAlignment" type="button">Save my intention <span aria-hidden="true">↗</span></button>
-          <div class="section-heading subheading"><div><p class="eyebrow">THE BIG THREE</p><h2>Three things that matter</h2></div></div>
-          <div id="bigThree" class="big-three"></div>
-        </details>
 
         <details class="panel tucked-panel brain-panel">
           <summary><span><span class="eyebrow">CLEAR YOUR HEAD</span><strong>Brain dump</strong></span><span aria-hidden="true">＋</span></summary>
@@ -152,17 +146,10 @@
           <p id="weekEvidence" class="small"></p>
           <label>1. What did you get done that mattered?<textarea id="weekDone" rows="2" placeholder="Give yourself credit for the real progress."></textarea></label>
           <label>2. What got stuck, and what was in the way?<textarea id="weekStuck" rows="2" placeholder="Name the friction. We can work with that."></textarea></label>
-          <div id="questCheck" class="quest-check"></div>
           <label>3. What needs your attention next week?<textarea id="weekNext" rows="3" placeholder="One priority per line works best."></textarea></label>
           <button class="primary-button" id="saveWeekReview" type="button">Make my top 3 <span aria-hidden="true">→</span></button>
           <div id="weeklyReviewResult" class="review-result" aria-live="polite"></div>
         </section>
-        <details class="panel tucked-panel weekly-roles">
-          <summary><span><span class="eyebrow">OPTIONAL PLANNING</span><strong>Plan by life roles</strong></span><span aria-hidden="true">＋</span></summary>
-          <p class="muted small">Choose one meaningful contribution in the areas that matter this week.</p>
-          <div id="weeklyRoles"></div>
-          <button class="text-button" id="saveWeek" type="button">Save role priorities</button>
-        </details>
       </section>
 
       <section id="view-quarter" class="view">
@@ -173,15 +160,8 @@
           <form id="quarterForm">
             <input type="hidden" id="quarterId">
             <label>Quarter theme<input id="quarterTheme" placeholder="e.g. Foundation"></label>
-            <fieldset class="quests"><legend>Quests: 3 or 4 big goals, work and life</legend>
-              <input data-quest="0" aria-label="Quest 1" placeholder="Quest 1 (work)">
-              <input data-quest="1" aria-label="Quest 2" placeholder="Quest 2 (work)">
-              <input data-quest="2" aria-label="Quest 3" placeholder="Quest 3 (life)">
-              <input data-quest="3" aria-label="Quest 4" placeholder="Quest 4 (optional)">
-            </fieldset>
             <label>Primary objective<textarea id="quarterGoal" rows="2" placeholder="What important result will you pursue?"></textarea></label>
             <label>How will you measure success?<textarea id="quarterMeasure" rows="2" placeholder="Use evidence, numbers or a clear finish line."></textarea></label>
-            <label>Lead measures<textarea id="quarterLead" rows="2" placeholder="Weekly behaviours within your control."></textarea></label>
             <label>Milestones<textarea id="quarterMilestones" rows="3" placeholder="Month 1: …&#10;Month 2: …&#10;Month 3: …"></textarea></label>
             <button class="primary-button" type="submit">Save quarter</button>
           </form>
@@ -216,7 +196,6 @@
           <label>Long-term vision<textarea id="vision" rows="4" placeholder="What do you want your life and contribution to look like?"></textarea></label>
           <button class="primary-button" id="saveCompass">Save my compass</button>
         </section>
-        <section class="panel"><p class="eyebrow">COVEY-INSPIRED CHECK</p><h2>Is this a priority or just noise?</h2><p class="muted">Before accepting a commitment, ask whether it is important, whether it aligns with your roles, and what you would have to stop doing to make room for it.</p></section>
       </section>
 
       <section id="view-more" class="view">
