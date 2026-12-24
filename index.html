@@ -57,6 +57,11 @@
           </svg>
         </div>
 
+        <section id="backupReminder" class="panel backup-reminder" hidden>
+          <p class="small">It's been two weeks or more without a backup. Save a copy of your plans.</p>
+          <button class="secondary-button" id="backupNow" type="button">Back up now</button>
+        </section>
+
         <section id="carryoverPanel" class="panel carryover-panel" hidden aria-labelledby="carryoverTitle">
           <div class="section-heading"><div><p class="eyebrow">NOT LEFT BEHIND</p><h2 id="carryoverTitle">Still on your list</h2></div><span class="step-tag" id="carryoverCount"></span></div>
           <p class="muted small">A few unfinished tasks from earlier days. Move any you still want to do to this day.</p>
@@ -225,7 +230,7 @@
 
   <dialog id="taskDialog" class="task-dialog">
     <form id="taskForm">
-      <div class="dialog-head"><div><p class="eyebrow">MAKE IT REAL</p><h2>Add new task</h2></div><button id="closeTaskDialog" class="icon-button" type="button" aria-label="Close">×</button></div>
+      <div class="dialog-head"><div><p class="eyebrow">MAKE IT REAL</p><h2 id="taskDialogTitle">Add new task</h2></div><button id="closeTaskDialog" class="icon-button" type="button" aria-label="Close">×</button></div>
       <label>Task title<input id="taskInput" required maxlength="120" placeholder="What needs to get done?"></label>
       <div class="task-form-grid">
         <label>Due date<input id="taskDueDate" type="date" required></label>
@@ -242,7 +247,7 @@
         <label>Project<input id="taskProject" maxlength="60" placeholder="e.g. Website refresh"></label>
         <label>Tags<input id="taskTags" maxlength="100" placeholder="Add tags, separated by commas"></label>
       </details>
-      <button class="primary-button full" type="submit">Create task <span aria-hidden="true">✦</span></button>
+      <button id="taskSubmit" class="primary-button full" type="submit">Create task ✦</button>
     </form>
   </dialog>
 

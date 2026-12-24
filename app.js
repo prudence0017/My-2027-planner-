@@ -15,6 +15,8 @@ let taskFilter = "todo";
 let dataLoadError = false;
 let focusSeconds = 25 * 60;
 let focusInterval = null;
+let focusEndsAt = 0;
+let editingTaskId = "";
 
 function dateKey(date) {
   const year = date.getFullYear();
@@ -188,7 +190,15 @@ function createId() {
     : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 }
 
+function renderBackupReminder() {
+  const hasContent = data.tasks.length || data.habits.length || data.journal.length;
+  const since = data.lastBackup || data.backupSince;
+  const age = since ? (dateFromKey(dateKey(new Date())) - dateFromKey(since)) / 86400000 : 0;
+  el("backupReminder").hidden = !(hasContent && age >= 14);
+}
+
 function renderToday() {
+  renderBackupReminder();
   const current = day();
   const date = dateFromKey(selectedDate);
   const hour = new Date().getHours();
@@ -263,6 +273,7 @@ function renderToday() {
         <summary aria-label="More actions for ${escapeHtml(task.text)}" title="More task actions">···</summary>
         <div class="task-more-menu">
           <button class="unlock-btn ${current.unlockTaskId === task.id ? "is-unlock" : ""}" data-unlock-task="${escapeHtml(task.id)}" type="button">${current.unlockTaskId === task.id ? "★ Makes the rest easier" : "✦ Makes the rest easier"}</button>
+          <button data-edit-task="${escapeHtml(task.id)}" type="button">Edit task</button>
           <button class="delete-btn task-delete" data-delete-task="${escapeHtml(task.id)}" type="button">Delete task</button>
         </div>
       </details>
@@ -271,10 +282,6 @@ function renderToday() {
   document.querySelectorAll("[data-task-filter]").forEach((button) => {
     button.classList.toggle("active", button.dataset.taskFilter === taskFilter);
     button.setAttribute("aria-selected", String(button.dataset.taskFilter === taskFilter));
-    button.addEventListener("click", () => {
-      taskFilter = button.dataset.taskFilter;
-      renderToday();
-    });
   });
   document.querySelectorAll("[data-cycle-status]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -287,6 +294,9 @@ function renderToday() {
       persist();
       renderToday();
     });
+  });
+  document.querySelectorAll("[data-edit-task]").forEach((button) => {
+    button.addEventListener("click", () => openEditDialog(button.dataset.editTask));
   });
   document.querySelectorAll("[data-delete-task]").forEach((button) => {
     button.addEventListener("click", () => {
@@ -522,7 +532,7 @@ function renderSchedule() {
   el("scheduleList").innerHTML = schedule.map((block) => `
     <div class="schedule-block ${block.type === "buffer" ? "schedule-buffer" : ""}">
       <time>${formatClock(block.start)}<span>${formatClock(block.end)}</span></time>
-      <div><strong>${escapeHtml(block.text)}</strong><small>${block.type === "buffer" ? "Take a breath · buffer" : `${block.duration} min${block.deep ? " · deep work first" : ""}`}</small></div>
+      <div><strong>${escapeHtml(block.text)}</strong><small>${block.type === "buffer" ? "Take a breath · buffer" : `${block.duration} min${block.fixed ? " · set time" : ""}${block.deep ? " · deep work first" : ""}${block.overlap ? " · overlaps another task" : ""}`}</small></div>
     </div>`).join("");
 }
 
@@ -532,35 +542,46 @@ function buildSchedule() {
     toast("Add a task first, then we'll make it fit.");
     return;
   }
-  openTasks.sort((a, b) => Number(b.id === day().unlockTaskId) - Number(a.id === day().unlockTaskId));
   day().energyPeak = el("energyPeak").value || "09:00";
   day().bufferMinutes = Number(el("scheduleBuffer").value) || 15;
-  const [hours, minutes] = day().energyPeak.split(":").map(Number);
+  const toMinutes = (value) => value.split(":").map(Number).reduce((hours, minutes) => hours * 60 + minutes);
   const buffer = day().bufferMinutes;
-  let time = hours * 60 + minutes;
-  const schedule = [];
-  openTasks.forEach((task, taskIndex) => {
-    let remaining = Math.max(1, Number(task.duration) || 45);
-    let session = 0;
+  const lengthOf = (task) => Math.max(1, Number(task.duration) || 45);
+  // Tasks with a set time stay where they are; the rest fill the gaps.
+  const fixed = openTasks.filter((task) => task.dueTime).map((task) => {
+    const start = toMinutes(task.dueTime);
+    return { type: "task", text: task.text, start, end: start + lengthOf(task), duration: lengthOf(task), fixed: true };
+  });
+  const flexible = openTasks.filter((task) => !task.dueTime)
+    .sort((a, b) => Number(b.id === day().unlockTaskId) - Number(a.id === day().unlockTaskId));
+  const blocks = [...fixed].sort((a, b) => a.start - b.start);
+  let time = toMinutes(day().energyPeak);
+  let deep = true;
+  flexible.forEach((task) => {
+    let remaining = lengthOf(task);
     while (remaining > 0) {
-      const sessionCount = Math.ceil(remaining / 90);
-      const duration = Math.ceil(remaining / sessionCount);
-      schedule.push({
-        type: "task",
-        text: task.text,
-        start: time,
-        end: time + duration,
-        duration,
-        deep: taskIndex === 0 && session === 0
-      });
-      time += duration;
-      remaining -= duration;
-      session += 1;
-      if (remaining > 0 || taskIndex < openTasks.length - 1) {
-        schedule.push({ type: "buffer", text: "Reset & stretch", start: time, end: time + buffer, duration: buffer });
-        time += buffer;
+      const duration = Math.ceil(remaining / Math.ceil(remaining / 90));
+      let clash;
+      while ((clash = blocks.find((block) => time < block.end + buffer && time + duration + buffer > block.start))) {
+        time = clash.end + buffer;
       }
+      blocks.push({ type: "task", text: task.text, start: time, end: time + duration, duration, deep });
+      deep = false;
+      time += duration + buffer;
+      remaining -= duration;
     }
+  });
+  blocks.sort((a, b) => a.start - b.start);
+  const schedule = [];
+  let busyUntil = 0;
+  blocks.forEach((block) => {
+    const rest = Math.min(buffer, block.start - busyUntil);
+    if (schedule.length && rest > 0) {
+      schedule.push({ type: "buffer", text: "Reset & stretch", start: busyUntil, end: busyUntil + rest, duration: rest });
+    }
+    if (block.start < busyUntil) block.overlap = true;
+    schedule.push(block);
+    busyUntil = Math.max(busyUntil, block.end);
   });
   day().schedule = schedule;
   persist();
@@ -591,7 +612,7 @@ function renderWeek() {
     </div>`).join("");
   el("weekDone").value = currentWeek.done || currentWeek.win || "";
   el("weekStuck").value = currentWeek.stuck || currentWeek.change || "";
-  el("weekNext").value = currentWeek.next || currentWeek.top3.join("\n");
+  el("weekNext").value = currentWeek.next ?? currentWeek.top3.join("\n");
   el("weekTaskCount").textContent = `${currentWeek.tasks.filter((task) => !task.done).length} LEFT`;
   el("weekTaskList").innerHTML = currentWeek.tasks.length ? currentWeek.tasks.map((task) => `
     <div class="task-row">
@@ -717,14 +738,17 @@ function renderWeeklyReview(week) {
   result.innerHTML = `
     <p class="eyebrow">YOUR NEXT WEEK, IN THREE MOVES</p>
     <ol>${week.top3.map((priority) => `<li>${escapeHtml(priority)}</li>`).join("")}</ol>
-    <button class="secondary-button" id="useReviewPriorities" type="button">Use these as my first three role priorities</button>`;
+    <button class="secondary-button" id="useReviewPriorities" type="button">Add these to next week's list</button>`;
   el("useReviewPriorities").addEventListener("click", () => {
-    week.top3.forEach((priority, index) => {
-      week.roles[index] = priority;
+    const monday = dateFromKey(weekKey(selectedDate));
+    monday.setDate(monday.getDate() + 7);
+    const key = dateKey(monday);
+    data.weeks[key] = data.weeks[key] || { roles: {}, win: "", change: "", tasks: [], top3: [] };
+    const next = data.weeks[key];
+    week.top3.forEach((text) => {
+      if (!next.tasks.some((task) => task.text === text)) next.tasks.push({ id: createId(), text, done: false });
     });
-    persist();
-    renderWeek();
-    toast("Your priorities are in place");
+    if (persist()) toast("Added to next week's list");
   });
 }
 
@@ -755,14 +779,49 @@ function fillQuarter() {
   el("quarterMilestones").value = quarter.milestones;
 }
 
-function renderProgress() {
-  el("habitList").innerHTML = data.habits.length ? data.habits.map((habit) => `
-    <div class="habit-row">
-      <input type="checkbox" data-habit="${escapeHtml(habit.id)}" ${habit.days?.includes(dateKey(new Date())) ? "checked" : ""} aria-label="Check off ${escapeHtml(habit.name)}">
-      <div class="task-main">${escapeHtml(habit.name)}<span class="task-meta">Daily practice</span></div>
-      <button class="delete-btn" data-delete-habit="${escapeHtml(habit.id)}" aria-label="Delete habit">×</button>
-    </div>`).join("") : '<p class="muted small">Add the practices you want to repeat.</p>';
+function daysAgo(count) {
+  const date = new Date();
+  date.setDate(date.getDate() - count);
+  return date;
+}
 
+// An unticked today doesn't break a streak until the day is over.
+function habitStreak(done) {
+  let offset = done.has(dateKey(new Date())) ? 0 : 1;
+  let streak = 0;
+  while (done.has(dateKey(daysAgo(offset + streak)))) streak += 1;
+  return streak;
+}
+
+function renderProgress() {
+  const week = Array.from({ length: 7 }, (_, index) => daysAgo(6 - index));
+  el("habitList").innerHTML = data.habits.length ? data.habits.map((habit) => {
+    const done = new Set(habit.days || []);
+    const streak = habitStreak(done);
+    return `
+    <div class="habit-item">
+      <div class="habit-row">
+        <input type="checkbox" data-habit="${escapeHtml(habit.id)}" ${done.has(dateKey(new Date())) ? "checked" : ""} aria-label="Check off ${escapeHtml(habit.name)}">
+        <div class="task-main">${escapeHtml(habit.name)}<span class="task-meta">${streak ? `${streak}-day streak` : "Start a new streak today"} · ${week.filter((date) => done.has(dateKey(date))).length} of last 7</span></div>
+        <button class="delete-btn" data-delete-habit="${escapeHtml(habit.id)}" aria-label="Delete habit">×</button>
+      </div>
+      <div class="habit-week">${week.map((date) => `
+        <button type="button" class="${done.has(dateKey(date)) ? "on" : ""}" data-habit-day="${dateKey(date)}" data-habit-id="${escapeHtml(habit.id)}" aria-pressed="${done.has(dateKey(date))}" aria-label="${escapeHtml(habit.name)}, ${date.toDateString()}">${date.toLocaleDateString(undefined, { weekday: "narrow" })}<b>${date.getDate()}</b></button>`).join("")}
+      </div>
+    </div>`;
+  }).join("") : '<p class="muted small">Add the practices you want to repeat.</p>';
+
+  document.querySelectorAll("[data-habit-day]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const habit = data.habits.find((item) => item.id === button.dataset.habitId);
+      if (!habit) return;
+      const key = button.dataset.habitDay;
+      const days = Array.isArray(habit.days) ? habit.days : [];
+      habit.days = days.includes(key) ? days.filter((value) => value !== key) : [...days, key];
+      persist();
+      renderProgress();
+    });
+  });
   document.querySelectorAll("[data-habit]").forEach((checkbox) => {
     checkbox.addEventListener("change", () => {
       const habit = data.habits.find((item) => item.id === checkbox.dataset.habit);
@@ -837,25 +896,38 @@ function showView(name) {
   window.scrollTo(0, 0);
 }
 
+function setTaskDialogMode(editing) {
+  el("taskDialogTitle").textContent = editing ? "Edit task" : "Add new task";
+  el("taskSubmit").textContent = editing ? "Save changes" : "Create task ✦";
+}
+
+function openEditDialog(id) {
+  const task = data.tasks.find((item) => item.id === id);
+  if (!task) return;
+  openTaskDialog();
+  editingTaskId = id;
+  setTaskDialogMode(true);
+  el("taskInput").value = task.text;
+  el("taskDueDate").value = task.date;
+  el("taskDueTime").value = task.dueTime || "";
+  el("taskPriority").value = task.priority || "medium";
+  el("taskDescription").value = task.description || "";
+  el("taskRole").value = task.role || "Personal";
+  el("taskDuration").value = String(task.duration || 45);
+  el("taskProject").value = task.project || "";
+  el("taskTags").value = (task.tags || []).join(", ");
+}
+
 function openTaskDialog() {
+  editingTaskId = "";
+  setTaskDialogMode(false);
   const form = el("taskForm");
   form.reset();
   el("taskForm").querySelector(".task-optional-fields").open = false;
   el("taskDueDate").value = selectedDate;
-  el("taskDueTime").value = nextSuggestedTime();
+  el("taskDueTime").value = "";
   el("taskDialog").showModal();
   window.setTimeout(() => el("taskInput").focus(), 50);
-}
-
-function nextSuggestedTime() {
-  const tasks = data.tasks.filter((task) => task.date === selectedDate && task.dueTime);
-  if (!tasks.length) return "09:00";
-  const lastTime = Math.max(...tasks.map((task) => {
-    const [hour, minute] = task.dueTime.split(":").map(Number);
-    return hour * 60 + minute;
-  }));
-  const next = Math.min(23 * 60 + 30, lastTime + 60);
-  return `${String(Math.floor(next / 60)).padStart(2, "0")}:${String(next % 60).padStart(2, "0")}`;
 }
 
 document.querySelectorAll(".nav-item").forEach((button) => {
@@ -916,6 +988,13 @@ el("avoid").addEventListener("input", (event) => {
   persist();
 });
 el("openTaskDialog").addEventListener("click", openTaskDialog);
+el("backupNow").addEventListener("click", () => el("exportBtn").click());
+document.querySelectorAll("[data-task-filter]").forEach((button) => {
+  button.addEventListener("click", () => {
+    taskFilter = button.dataset.taskFilter;
+    renderToday();
+  });
+});
 el("viewAllTasks").addEventListener("click", () => {
   taskFilter = "all";
   renderToday();
@@ -938,8 +1017,9 @@ el("focusStart").addEventListener("click", () => {
     return;
   }
   if (focusSeconds === 0) focusSeconds = 25 * 60;
+  focusEndsAt = Date.now() + focusSeconds * 1000;
   focusInterval = window.setInterval(() => {
-    focusSeconds -= 1;
+    focusSeconds = Math.ceil((focusEndsAt - Date.now()) / 1000);
     if (focusSeconds <= 0) {
       focusSeconds = 0;
       window.clearInterval(focusInterval);
@@ -947,7 +1027,7 @@ el("focusStart").addEventListener("click", () => {
       toast("Sprint complete. Take a little victory lap.");
     }
     paintFocusClock();
-  }, 1000);
+  }, 250);
   paintFocusClock();
 });
 el("focusReset").addEventListener("click", () => {
@@ -972,10 +1052,8 @@ el("taskForm").addEventListener("submit", (event) => {
   const text = el("taskInput").value.trim();
   if (!text) return;
   const dueDate = el("taskDueDate").value || selectedDate;
-  const taskId = createId();
   const tags = el("taskTags").value.split(",").map((tag) => tag.trim()).filter(Boolean).slice(0, 8);
-  data.tasks.push({
-    id: taskId,
+  const fields = {
     text,
     description: el("taskDescription").value.trim(),
     role: el("taskRole").value,
@@ -984,10 +1062,15 @@ el("taskForm").addEventListener("submit", (event) => {
     priority: el("taskPriority").value,
     project: el("taskProject").value.trim(),
     tags,
-    done: false,
-    status: "todo",
     duration: Number(el("taskDuration").value) || 45
-  });
+  };
+  const existing = data.tasks.find((item) => item.id === editingTaskId);
+  if (existing) {
+    if (data.days[existing.date]) data.days[existing.date].schedule = null;
+    Object.assign(existing, fields);
+  } else {
+    data.tasks.push({ id: createId(), ...fields, done: false, status: "todo" });
+  }
   selectedDate = dueDate;
   taskFilter = "todo";
   day().schedule = null;
@@ -1075,6 +1158,21 @@ el("saveCompass").addEventListener("click", () => {
   if (persist()) toast("Compass saved");
 });
 
+function autosave(id, apply) {
+  el(id).addEventListener("input", (event) => {
+    apply(event.target.value, event.target);
+    persist();
+  });
+}
+["reviewWin", "reviewMiss", "reviewLearn"].forEach((id) => autosave(id, (value) => { day()[id] = value; }));
+autosave("weekDone", (value) => { Object.assign(getWeek(), { done: value, win: value }); });
+autosave("weekStuck", (value) => { Object.assign(getWeek(), { stuck: value, change: value }); });
+autosave("weekNext", (value) => { getWeek().next = value; });
+autosave("weeklyRoles", (value, input) => { getWeek().roles[input.dataset.role] = value; });
+[["quarterTheme", "theme"], ["quarterGoal", "goal"], ["quarterMeasure", "measure"], ["quarterLead", "lead"], ["quarterMilestones", "milestones"]]
+  .forEach(([id, field]) => autosave(id, (value) => { data.quarters.find((item) => item.id === selectedQuarter)[field] = value; }));
+["mission", "values", "vision"].forEach((id) => autosave(id, (value) => { data.compass[id] = value; }));
+
 const dialog = el("backupDialog");
 el("closeDialog").addEventListener("click", () => dialog.close());
 el("exportBtn").addEventListener("click", () => {
@@ -1085,6 +1183,9 @@ el("exportBtn").addEventListener("click", () => {
   link.download = `the-steward-backup-${dateKey(new Date())}.json`;
   link.click();
   window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  data.lastBackup = dateKey(new Date());
+  persist();
+  renderBackupReminder();
   toast("Backup exported");
 });
 el("importFile").addEventListener("change", async (event) => {
@@ -1116,6 +1217,10 @@ el("clearBtn").addEventListener("click", () => {
   window.location.reload();
 });
 
+if (!data.backupSince && !dataLoadError) {
+  data.backupSince = dateKey(new Date());
+  persist();
+}
 renderToday();
 renderWeek();
 renderProgress();

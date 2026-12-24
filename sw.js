@@ -1,4 +1,4 @@
-const CACHE = "the-steward-shell-v8";
+const CACHE = "the-steward-shell-v9";
 const FILES = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icons/icon.svg"];
 
 self.addEventListener("install", (event) => {
@@ -18,16 +18,16 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
 
   event.respondWith((async () => {
-    const cached = await caches.match(request);
-    if (cached) return cached;
     try {
-      const response = await fetch(request);
+      const response = await fetch(request, { cache: "no-cache" });
       if (response.ok) {
         const cache = await caches.open(CACHE);
         cache.put(request, response.clone());
       }
       return response;
     } catch (error) {
+      const cached = await caches.match(request);
+      if (cached) return cached;
       if (request.mode === "navigate") return caches.match("./index.html");
       return new Response("Offline", { status: 503, statusText: "Offline" });
     }

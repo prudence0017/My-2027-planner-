@@ -33,5 +33,5 @@ Planner entries are saved in local storage on this device and are not sent to a 
 - The four quarter themes are starting prompts; edit them to suit your goals.
 - Dates and weekly plans are saved independently, so you can plan for future days and revisit earlier weeks.
 - Brain-dump items in the Delete lane are soft-deleted and can be restored.
-- Time blocks start at your chosen energy peak, split work into sessions of at most 90 minutes, and insert a buffer between sessions.
+- Tasks with a set time keep it. Untimed tasks fill the gaps from your energy peak, in sessions of at most 90 minutes with buffers.
 - There are no accounts, cloud sync, calendar integrations, or notifications.
