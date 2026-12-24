@@ -15,7 +15,6 @@ let taskFilter = "todo";
 let dataLoadError = false;
 let focusSeconds = 25 * 60;
 let focusInterval = null;
-let focusEndsAt = 0;
 let editingTaskId = "";
 
 function dateKey(date) {
@@ -197,6 +196,58 @@ function renderBackupReminder() {
   el("backupReminder").hidden = !(hasContent && age >= 14);
 }
 
+function shiftWeek(key, weeks) {
+  const monday = dateFromKey(weekKey(key));
+  monday.setDate(monday.getDate() + weeks * 7);
+  return dateKey(monday);
+}
+
+function focusMinutes(keys) {
+  return Math.floor(keys.reduce((total, key) => total + (data.days[key]?.focusSeconds || 0), 0) / 60);
+}
+
+function weekDays(key) {
+  const monday = dateFromKey(weekKey(key));
+  return Array.from({ length: 7 }, (_, index) => {
+    const date = new Date(monday);
+    date.setDate(date.getDate() + index);
+    return dateKey(date);
+  });
+}
+
+// Set in last week's review, so they are this week's priorities.
+function renderMorning() {
+  const top3 = data.weeks[shiftWeek(selectedDate, -1)]?.top3 || [];
+  el("weekTop3").innerHTML = top3.length
+    ? top3.map((item) => `<li>${escapeHtml(item)}</li>`).join("")
+    : '<li class="muted">Set these in your weekly review.</li>';
+  el("mainThing").value = day().big[0];
+  renderFocusTotals();
+}
+
+function renderFocusTotals() {
+  el("focusTotals").textContent = `${focusMinutes([selectedDate])} min this day · ${focusMinutes(weekDays(selectedDate))} min this week`;
+}
+
+function quarterOf(key) {
+  return data.quarters[Math.floor(dateFromKey(key).getMonth() / 3)];
+}
+
+// Plans are for 2027, so before then the check looks at Q1.
+function renderQuestCheck() {
+  const quarter = selectedDate < "2027-01-01" ? data.quarters[0] : quarterOf(selectedDate);
+  const quests = (quarter.quests || []).map((quest, index) => ({ ...quest, index })).filter((quest) => quest.text);
+  const options = [["", "Not checked"], ["on", "On track"], ["off", "Off track"], ["done", "Done"]];
+  const week = getWeek();
+  el("questCheck").innerHTML = `<p class="morning-label">Q${quarter.id} quests: are you on track?</p>` + (quests.length
+    ? quests.map((quest) => `<label>${escapeHtml(quest.text)}<select data-check="${quarter.id}-${quest.index}">${options.map(([value, label]) =>
+      `<option value="${value}" ${(week.checks?.[`${quarter.id}-${quest.index}`] || "") === value ? "selected" : ""}>${label}</option>`).join("")}</select></label>`).join("")
+    : '<p class="muted small">Add your quests under Goals.</p>');
+  const days = weekDays(selectedDate);
+  const done = data.tasks.filter((task) => days.includes(task.date) && task.status === "done").length;
+  el("weekEvidence").textContent = `This week: ${done} ${done === 1 ? "task" : "tasks"} done, ${focusMinutes(days)} minutes of focus logged.`;
+}
+
 function renderToday() {
   renderBackupReminder();
   const current = day();
@@ -219,6 +270,7 @@ function renderToday() {
   el("energyPeak").value = current.energyPeak;
   el("scheduleBuffer").value = String(current.bufferMinutes);
   renderDateStrip();
+  renderMorning();
   el("bigThree").innerHTML = current.big.map((value, index) => `
     <div class="priority-row">
       <b>0${index + 1}</b>
@@ -227,6 +279,7 @@ function renderToday() {
   document.querySelectorAll("[data-big]").forEach((input) => {
     input.addEventListener("change", (event) => {
       current.big[Number(event.target.dataset.big)] = event.target.value;
+      el("mainThing").value = current.big[0];
       persist();
     });
   });
@@ -637,6 +690,7 @@ function renderWeek() {
     });
   });
   renderWeeklyReview(currentWeek);
+  renderQuestCheck();
 }
 
 function escapeCalendarText(value) {
@@ -749,6 +803,7 @@ function renderWeeklyReview(week) {
       if (!next.tasks.some((task) => task.text === text)) next.tasks.push({ id: createId(), text, done: false });
     });
     if (persist()) toast("Added to next week's list");
+    renderMorning();
   });
 }
 
@@ -777,6 +832,16 @@ function fillQuarter() {
   el("quarterMeasure").value = quarter.measure;
   el("quarterLead").value = quarter.lead;
   el("quarterMilestones").value = quarter.milestones;
+  document.querySelectorAll("[data-quest]").forEach((input) => {
+    input.value = quarter.quests?.[input.dataset.quest]?.text || "";
+  });
+  const today = dateFromKey(dateKey(new Date()));
+  const start = new Date(2027, (quarter.id - 1) * 3, 1);
+  const end = new Date(2027, quarter.id * 3, 0);
+  el("quarterClock").textContent = today < start
+    ? `STARTS IN ${Math.round((start - today) / 86400000)} DAYS`
+    : today > end ? "QUARTER COMPLETE"
+      : `WEEK ${Math.floor(Math.round((today - start) / 86400000) / 7) + 1} · ${Math.round((end - today) / 86400000)} DAYS LEFT`;
 }
 
 function daysAgo(count) {
@@ -887,6 +952,7 @@ const renderers = {
 };
 
 function showView(name) {
+  if (name === "today") renderMorning();
   document.querySelectorAll(".view").forEach((view) => view.classList.remove("active"));
   el(`view-${name}`).classList.add("active");
   document.querySelectorAll(".nav-item").forEach((button) => {
@@ -1009,32 +1075,76 @@ function paintFocusClock() {
   el("focusStart").textContent = focusInterval ? "Pause my sprint" : "Start a focus sprint";
 }
 
-el("focusStart").addEventListener("click", () => {
-  if (focusInterval) {
-    window.clearInterval(focusInterval);
-    focusInterval = null;
-    paintFocusClock();
-    return;
-  }
-  if (focusSeconds === 0) focusSeconds = 25 * 60;
-  focusEndsAt = Date.now() + focusSeconds * 1000;
+function addFocus(key, seconds) {
+  day(key).focusSeconds = (day(key).focusSeconds || 0) + seconds;
+}
+
+// Stops the running sprint and logs the time actually spent.
+function settleSprint() {
+  const sprint = data.sprint;
+  if (focusInterval) window.clearInterval(focusInterval);
+  focusInterval = null;
+  if (!sprint) return;
+  focusSeconds = Math.max(0, Math.ceil((sprint.endsAt - Date.now()) / 1000));
+  addFocus(sprint.date, sprint.length - focusSeconds);
+  delete data.sprint;
+  persist();
+  renderFocusTotals();
+}
+
+function runSprint() {
   focusInterval = window.setInterval(() => {
-    focusSeconds = Math.ceil((focusEndsAt - Date.now()) / 1000);
-    if (focusSeconds <= 0) {
-      focusSeconds = 0;
-      window.clearInterval(focusInterval);
-      focusInterval = null;
-      toast("Sprint complete. Take a little victory lap.");
+    focusSeconds = Math.max(0, Math.ceil((data.sprint.endsAt - Date.now()) / 1000));
+    if (!focusSeconds) {
+      settleSprint();
+      toast("Sprint complete and logged.");
     }
     paintFocusClock();
   }, 250);
   paintFocusClock();
+}
+
+el("focusStart").addEventListener("click", () => {
+  if (focusInterval) {
+    settleSprint();
+    paintFocusClock();
+    return;
+  }
+  if (focusSeconds === 0) focusSeconds = 25 * 60;
+  data.sprint = { endsAt: Date.now() + focusSeconds * 1000, length: focusSeconds, date: dateKey(new Date()) };
+  persist();
+  runSprint();
 });
 el("focusReset").addEventListener("click", () => {
-  if (focusInterval) window.clearInterval(focusInterval);
-  focusInterval = null;
+  settleSprint();
   focusSeconds = 25 * 60;
   paintFocusClock();
+});
+el("focusAddForm").addEventListener("submit", (event) => {
+  event.preventDefault();
+  const minutes = Math.round(Number(el("focusAdd").value));
+  if (!(minutes > 0)) return;
+  addFocus(selectedDate, minutes * 60);
+  el("focusAdd").value = "";
+  if (persist()) toast("Focus logged");
+  renderFocusTotals();
+});
+el("mainThing").addEventListener("input", (event) => {
+  day().big[0] = event.target.value;
+  document.querySelector('[data-big="0"]').value = event.target.value;
+  persist();
+});
+el("questCheck").addEventListener("change", (event) => {
+  const week = getWeek();
+  week.checks = { ...week.checks, [event.target.dataset.check]: event.target.value };
+  persist();
+});
+document.querySelectorAll("[data-quest]").forEach((input) => {
+  input.addEventListener("input", () => {
+    const quarter = data.quarters.find((item) => item.id === selectedQuarter);
+    quarter.quests = Array.from(document.querySelectorAll("[data-quest]"), (field) => ({ text: field.value }));
+    persist();
+  });
 });
 el("buildSchedule").addEventListener("click", buildSchedule);
 el("energyPeak").addEventListener("change", (event) => {
@@ -1224,6 +1334,11 @@ if (!data.backupSince && !dataLoadError) {
 renderToday();
 renderWeek();
 renderProgress();
+// A sprint survives the app being closed.
+if (data.sprint) {
+  if (data.sprint.endsAt > Date.now()) runSprint();
+  else settleSprint();
+}
 paintFocusClock();
 if (dataLoadError) toast("Saved planner data could not be read. Check your browser storage before continuing.");
 if ("serviceWorker" in navigator) {

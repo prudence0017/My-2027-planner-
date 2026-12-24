@@ -57,6 +57,19 @@
           </svg>
         </div>
 
+        <section class="panel morning-panel" aria-labelledby="morningTitle">
+          <p class="eyebrow">MORNING CHECK-IN</p>
+          <h2 id="morningTitle">What matters most?</h2>
+          <p class="morning-label">This week's top 3</p>
+          <ol id="weekTop3" class="morning-top3"></ol>
+          <label>The most important thing today<input id="mainThing" placeholder="One task that moves a goal forward"></label>
+          <div class="focus-log">
+            <div class="focus-head"><strong id="focusClock">25:00</strong><span id="focusTotals" class="muted small"></span></div>
+            <div class="focus-controls"><button class="primary-button" id="focusStart" type="button">Start a focus sprint</button><button class="text-button" id="focusReset" type="button">Reset</button></div>
+            <form id="focusAddForm" class="focus-add"><input id="focusAdd" type="number" min="1" max="600" inputmode="numeric" placeholder="Minutes without the timer" aria-label="Minutes of focus done without the timer"><button class="secondary-button">Log</button></form>
+          </div>
+        </section>
+
         <section id="backupReminder" class="panel backup-reminder" hidden>
           <p class="small">It's been two weeks or more without a backup. Save a copy of your plans.</p>
           <button class="secondary-button" id="backupNow" type="button">Back up now</button>
@@ -134,10 +147,12 @@
           <p class="muted small calendar-note">Exports unfinished tasks assigned to dates this week (not the undated weekly list). Set alerts in your calendar app.</p>
         </section>
         <section class="panel">
-          <div class="section-heading"><div><p class="eyebrow">A 3-QUESTION RESET</p><h2>Make next week easier</h2></div><span class="step-tag">NO JUDGEMENT</span></div>
+          <div class="section-heading"><div><p class="eyebrow">YOUR 20-MINUTE WEEKLY REVIEW</p><h2>Make next week easier</h2></div><span class="step-tag">NO JUDGEMENT</span></div>
           <p class="muted small">Three quick questions, then we'll turn your answers into three clear priorities.</p>
+          <p id="weekEvidence" class="small"></p>
           <label>1. What did you get done that mattered?<textarea id="weekDone" rows="2" placeholder="Give yourself credit for the real progress."></textarea></label>
           <label>2. What got stuck, and what was in the way?<textarea id="weekStuck" rows="2" placeholder="Name the friction. We can work with that."></textarea></label>
+          <div id="questCheck" class="quest-check"></div>
           <label>3. What needs your attention next week?<textarea id="weekNext" rows="3" placeholder="One priority per line works best."></textarea></label>
           <button class="primary-button" id="saveWeekReview" type="button">Make my top 3 <span aria-hidden="true">→</span></button>
           <div id="weeklyReviewResult" class="review-result" aria-live="polite"></div>
@@ -154,10 +169,16 @@
         <div class="page-intro"><p class="eyebrow">90-DAY EXECUTION</p><h1>Think in<br><em>quarters.</em></h1><p class="muted">Choose a clear outcome, define the evidence of success, then work backwards into milestones.</p></div>
         <div id="quarterCards" class="quarter-grid"></div>
         <section class="panel">
-          <p class="eyebrow">QUARTERLY OBJECTIVE</p><h2 id="quarterEditorTitle">Shape your quarter</h2>
+          <p class="eyebrow" id="quarterClock">QUARTERLY OBJECTIVE</p><h2 id="quarterEditorTitle">Shape your quarter</h2>
           <form id="quarterForm">
             <input type="hidden" id="quarterId">
             <label>Quarter theme<input id="quarterTheme" placeholder="e.g. Foundation"></label>
+            <fieldset class="quests"><legend>Quests: 3 or 4 big goals, work and life</legend>
+              <input data-quest="0" aria-label="Quest 1" placeholder="Quest 1 (work)">
+              <input data-quest="1" aria-label="Quest 2" placeholder="Quest 2 (work)">
+              <input data-quest="2" aria-label="Quest 3" placeholder="Quest 3 (life)">
+              <input data-quest="3" aria-label="Quest 4" placeholder="Quest 4 (optional)">
+            </fieldset>
             <label>Primary objective<textarea id="quarterGoal" rows="2" placeholder="What important result will you pursue?"></textarea></label>
             <label>How will you measure success?<textarea id="quarterMeasure" rows="2" placeholder="Use evidence, numbers or a clear finish line."></textarea></label>
             <label>Lead measures<textarea id="quarterLead" rows="2" placeholder="Weekly behaviours within your control."></textarea></label>
@@ -210,11 +231,6 @@
           <button type="button" data-open-view="journal"><span>✎</span><span><strong>Journal</strong><small>Decisions and quarterly notes</small></span><b>→</b></button>
           <button type="button" data-open-view="compass"><span>⌖</span><span><strong>Your compass</strong><small>Mission, values, and long-term vision</small></span><b>→</b></button>
           <button type="button" id="openBackupFromMore"><span>⇧</span><span><strong>Backup & restore</strong><small>Your plans stay on this device</small></span><b>→</b></button>
-        </section>
-        <section class="panel focus-panel">
-          <div class="section-heading"><div><p class="eyebrow">A TINY POCKET OF FOCUS</p><h2 id="focusClock">25:00</h2></div><span class="step-tag">ONE THING</span></div>
-          <p class="muted small">A 25-minute sprint. One task, one small win.</p>
-          <div class="focus-controls"><button class="primary-button" id="focusStart" type="button">Start a focus sprint</button><button class="text-button" id="focusReset" type="button">Reset</button></div>
         </section>
       </section>
     </main>

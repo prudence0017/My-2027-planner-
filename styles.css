@@ -516,3 +516,14 @@ input, textarea, select { font-size: 16px; }
 .habit-week button { min-height: 44px; border: 1px solid var(--line); border-radius: 10px; background: white; color: var(--ink); font-size: 11px; }
 .habit-week b { display: block; }
 .habit-week button.on { border-color: #54804b; background: #d9efce; }
+
+.morning-label { margin: 12px 0 4px; font-size: 13px; font-weight: 700; }
+.morning-top3 { margin: 0; padding-left: 20px; font-size: 14px; }
+.focus-log { padding-top: 12px; border-top: 1px solid var(--line); }
+.focus-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.focus-head strong { font-size: 26px; font-variant-numeric: tabular-nums; }
+.focus-add { display: flex; gap: 8px; margin-top: 10px; }
+.focus-add input { flex: 1; min-width: 0; margin: 0; }
+.focus-add .secondary-button { width: auto; }
+.quests { margin: 0; padding: 0; border: 0; }
+.quests legend { font-size: 13px; font-weight: 700; }
