@@ -122,6 +122,11 @@ function load() {
   } catch (error) {
     console.error("Could not read saved planner data.", error);
     dataLoadError = true;
+    try {
+      localStorage.setItem(`${KEY}.unreadable`, localStorage.getItem(KEY));
+    } catch (copyError) {
+      console.error("Could not keep a copy of the unreadable data.", copyError);
+    }
     return blank();
   }
 }
@@ -267,7 +272,8 @@ function tickRoutine() {
   if (Date.now() >= timer.endsAt) {
     delete data.routineTimer;
     setRoutine(timer.date, timer.step, true);
-    navigator.vibrate?.(500);
+    chime();
+    syncWakeLock();
     toast("20 minutes done. On to the next.");
     renderRoutine();
     return;
@@ -278,6 +284,59 @@ function tickRoutine() {
 
 function startRoutineTicking() {
   if (!routineInterval) routineInterval = window.setInterval(tickRoutine, 500);
+}
+
+let audioContext = null;
+let wakeLock = null;
+
+// Browsers only allow sound that was set up by a tap.
+function prepareChime() {
+  const Audio = window.AudioContext || window.webkitAudioContext;
+  if (!Audio) return;
+  audioContext = audioContext || new Audio();
+  audioContext.resume();
+}
+
+function chime() {
+  navigator.vibrate?.([300, 150, 300]);
+  if (!audioContext) return;
+  [0, 0.4, 0.8].forEach((delay) => {
+    const tone = audioContext.createOscillator();
+    const volume = audioContext.createGain();
+    const start = audioContext.currentTime + delay;
+    tone.frequency.value = 660;
+    volume.gain.setValueAtTime(0.25, start);
+    volume.gain.exponentialRampToValueAtTime(0.001, start + 0.35);
+    tone.connect(volume).connect(audioContext.destination);
+    tone.start(start);
+    tone.stop(start + 0.35);
+  });
+}
+
+async function syncWakeLock() {
+  const running = Boolean(data.routineTimer || data.sprint);
+  try {
+    if (running && (!wakeLock || wakeLock.released) && document.visibilityState === "visible") {
+      wakeLock = await navigator.wakeLock?.request("screen");
+    } else if (!running && wakeLock) {
+      await wakeLock.release();
+      wakeLock = null;
+    }
+  } catch (error) {
+    console.error("Could not keep the screen on.", error);
+  }
+}
+
+// An app left open overnight should move on to the new day.
+let knownToday = dateKey(new Date());
+function refreshDay() {
+  const today = dateKey(new Date());
+  if (today === knownToday) return;
+  if (selectedDate === knownToday) selectedDate = today;
+  knownToday = today;
+  renderToday();
+  renderWeek();
+  renderProgress();
 }
 
 function renderToday() {
@@ -370,6 +429,7 @@ function renderToday() {
   });
   document.querySelectorAll("[data-delete-task]").forEach((button) => {
     button.addEventListener("click", () => {
+      if (!window.confirm("Delete this task?")) return;
       data.tasks = data.tasks.filter((task) => task.id !== button.dataset.deleteTask);
       current.schedule = null;
       persist();
@@ -893,6 +953,7 @@ function renderProgress() {
   });
   document.querySelectorAll("[data-delete-habit]").forEach((button) => {
     button.addEventListener("click", () => {
+      if (!window.confirm("Delete this habit and its history?")) return;
       data.habits = data.habits.filter((habit) => habit.id !== button.dataset.deleteHabit);
       persist();
       renderProgress();
@@ -919,6 +980,7 @@ function renderJournal() {
     </div>`).join("") : '<p class="muted small">Your reflections will appear here.</p>';
   document.querySelectorAll("[data-journal]").forEach((button) => {
     button.addEventListener("click", () => {
+      if (!window.confirm("Delete this journal entry?")) return;
       data.journal = data.journal.filter((entry) => entry.id !== button.dataset.journal);
       persist();
       renderJournal();
@@ -1068,6 +1130,7 @@ function settleSprint() {
   addFocus(sprint.date, sprint.length - focusSeconds);
   delete data.sprint;
   persist();
+  syncWakeLock();
   renderFocusTotals();
 }
 
@@ -1076,6 +1139,7 @@ function runSprint() {
     focusSeconds = Math.max(0, Math.ceil((data.sprint.endsAt - Date.now()) / 1000));
     if (!focusSeconds) {
       settleSprint();
+      chime();
       toast("Sprint complete and logged.");
     }
     paintFocusClock();
@@ -1092,7 +1156,9 @@ el("focusStart").addEventListener("click", () => {
   if (focusSeconds === 0) focusSeconds = 25 * 60;
   data.sprint = { endsAt: Date.now() + focusSeconds * 1000, length: focusSeconds, date: dateKey(new Date()) };
   persist();
+  prepareChime();
   runSprint();
+  syncWakeLock();
 });
 el("focusReset").addEventListener("click", () => {
   settleSprint();
@@ -1119,7 +1185,9 @@ el("routineList").addEventListener("click", (event) => {
   else data.routineTimer = { step, date: dateKey(new Date()), endsAt: Date.now() + 20 * 60 * 1000 };
   persist();
   renderRoutine();
+  prepareChime();
   startRoutineTicking();
+  syncWakeLock();
 });
 el("mainThing").addEventListener("input", (event) => {
   day().big[0] = event.target.value;
@@ -1315,6 +1383,14 @@ if (data.sprint) {
 }
 paintFocusClock();
 if (dataLoadError) toast("Saved planner data could not be read. Check your browser storage before continuing.");
+document.addEventListener("visibilitychange", () => {
+  if (document.visibilityState !== "visible") return;
+  refreshDay();
+  syncWakeLock();
+});
+window.setInterval(refreshDay, 60000);
+// Asks the browser not to clear the planner when storage runs low.
+navigator.storage?.persist?.().catch(() => {});
 if ("serviceWorker" in navigator) {
   window.addEventListener("load", () => {
     navigator.serviceWorker.register("./sw.js").catch((error) => {

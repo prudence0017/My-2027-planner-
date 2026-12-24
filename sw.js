@@ -1,5 +1,5 @@
-const CACHE = "the-steward-shell-v9";
-const FILES = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icons/icon.svg"];
+const CACHE = "the-steward-shell-v10";
+const FILES = ["./", "./index.html", "./styles.css", "./app.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-180.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
@@ -18,15 +18,23 @@ self.addEventListener("fetch", (event) => {
   if (request.method !== "GET" || new URL(request.url).origin !== self.location.origin) return;
 
   event.respondWith((async () => {
-    try {
-      const response = await fetch(request, { cache: "no-cache" });
+    const network = fetch(request, { cache: "no-cache" }).then(async (response) => {
       if (response.ok) {
         const cache = await caches.open(CACHE);
-        cache.put(request, response.clone());
+        await cache.put(request, response.clone());
       }
       return response;
+    });
+    event.waitUntil(network.catch(() => {}));
+    const cached = await caches.match(request);
+    try {
+      // On a slow connection, open from the saved copy after 3 seconds.
+      if (!cached) return await network;
+      return await Promise.race([
+        network,
+        new Promise((resolve) => setTimeout(() => resolve(cached), 3000))
+      ]);
     } catch (error) {
-      const cached = await caches.match(request);
       if (cached) return cached;
       if (request.mode === "navigate") return caches.match("./index.html");
       return new Response("Offline", { status: 503, statusText: "Offline" });
