@@ -878,6 +878,23 @@ function renderQuarters() {
   fillQuarter();
 }
 
+// Every objective in full; tapping one opens it in the editor below.
+function renderOverview() {
+  el("quarterOverview").innerHTML = data.quarters.map((quarter) => `
+    <button type="button" class="overview-item" data-overview="${quarter.id}">
+      <strong>Q${quarter.id} · ${quarterNames[quarter.id - 1]}</strong>
+      <span>${escapeHtml(quarter.goal.trim() || "No objective yet")}</span>
+    </button>`).join("");
+}
+
+function fitTextareas() {
+  document.querySelectorAll("#quarterForm textarea").forEach((field) => {
+    if (!field.offsetParent) return;
+    field.style.height = "auto";
+    field.style.height = `${field.scrollHeight + 2}px`;
+  });
+}
+
 function fillQuarter() {
   const quarter = data.quarters.find((item) => item.id === selectedQuarter);
   el("quarterId").value = quarter.id;
@@ -886,6 +903,8 @@ function fillQuarter() {
   el("quarterGoal").value = quarter.goal;
   el("quarterMeasure").value = quarter.measure;
   el("quarterMilestones").value = quarter.milestones;
+  renderOverview();
+  fitTextareas();
   const today = dateFromKey(dateKey(new Date()));
   const start = new Date(2027, (quarter.id - 1) * 3, 1);
   const end = new Date(2027, quarter.id * 3, 0);
@@ -1013,6 +1032,7 @@ function showView(name) {
   });
   renderers[name]();
   window.scrollTo(0, 0);
+  if (name === "quarter") fitTextareas();
 }
 
 function setTaskDialogMode(editing) {
@@ -1318,7 +1338,18 @@ autosave("weekDone", (value) => { Object.assign(getWeek(), { done: value, win: v
 autosave("weekStuck", (value) => { Object.assign(getWeek(), { stuck: value, change: value }); });
 autosave("weekNext", (value) => { getWeek().next = value; });
 [["quarterTheme", "theme"], ["quarterGoal", "goal"], ["quarterMeasure", "measure"], ["quarterMilestones", "milestones"]]
-  .forEach(([id, field]) => autosave(id, (value) => { data.quarters.find((item) => item.id === selectedQuarter)[field] = value; }));
+  .forEach(([id, field]) => autosave(id, (value) => {
+    data.quarters.find((item) => item.id === selectedQuarter)[field] = value;
+    renderOverview();
+    fitTextareas();
+  }));
+el("quarterOverview").addEventListener("click", (event) => {
+  const item = event.target.closest("[data-overview]");
+  if (!item) return;
+  selectedQuarter = Number(item.dataset.overview);
+  renderQuarters();
+  el("quarterForm").closest(".panel").scrollIntoView({ behavior: "smooth" });
+});
 ["mission", "values", "vision"].forEach((id) => autosave(id, (value) => { data.compass[id] = value; }));
 
 const dialog = el("backupDialog");
