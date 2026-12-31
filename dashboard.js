@@ -82,21 +82,10 @@ function percentLabel(probability) {
   return probability > 0.99 ? ">99%" : probability < 0.01 ? "<1%" : `${Math.round(probability * 100)}%`;
 }
 
-// Home: today's ticks, slips and a short forecast.
+// Home: a short forecast. Ticking happens on the Habits tab.
 function renderHomeDash() {
   const settings = dash();
   const today = dateKey(new Date());
-  const future = selectedDate > today;
-  const names = [...new Set(settings.goals.flatMap((goal) => goal.habits).concat(data.habits.map((habit) => habit.name)))]
-    .filter((name) => name !== "Morning prayer");
-  el("dashToday").innerHTML = names.map((name) => {
-    const habit = data.habits.find((item) => item.name === name);
-    return habit ? `<label class="dash-check"><input type="checkbox" data-dash-habit="${escapeHtml(habit.id)}" ${habit.days?.includes(selectedDate) ? "checked" : ""} ${future ? "disabled" : ""}><span>${escapeHtml(name)}</span></label>` : "";
-  }).join("") || '<p class="muted small">Your habits appear here. Open the full overview to load your setup file.</p>';
-  el("dashSlips").innerHTML = settings.antiHabits.length ? '<p class="eyebrow dash-sub">SLIPPED? TAP IT</p>' + settings.antiHabits.map((item, index) => {
-    const slipped = (item.slips || []).includes(selectedDate);
-    return `<button type="button" class="dash-chip" data-slip="${index}" aria-pressed="${slipped}" ${future ? "disabled" : ""}>${escapeHtml(item.name)}</button>`;
-  }).join("") : "";
   el("dashSummary").innerHTML = settings.goals.length ? settings.goals.map((goal) => {
     const figures = goalFigures(goal, today);
     return `<div class="dash-line dash-row"><span>${escapeHtml(goal.name)}</span><strong>${figures.need <= 0 ? "Done" : percentLabel(figures.probability)}</strong></div>`;
@@ -226,22 +215,6 @@ function toggleSlip(index, key) {
   item.slips = item.slips || [];
   item.slips = item.slips.includes(key) ? item.slips.filter((value) => value !== key) : [...item.slips, key];
 }
-
-el("homeTicks").addEventListener("change", (event) => {
-  const habit = data.habits.find((item) => item.id === event.target.dataset.dashHabit);
-  if (!habit) return;
-  habit.days = (habit.days || []).filter((key) => key !== selectedDate);
-  if (event.target.checked) habit.days.push(selectedDate);
-  persist();
-  renderHomeDash();
-});
-el("homeTicks").addEventListener("click", (event) => {
-  const chip = event.target.closest("[data-slip]");
-  if (!chip) return;
-  toggleSlip(Number(chip.dataset.slip), selectedDate);
-  persist();
-  renderHomeDash();
-});
 
 el("view-overview").addEventListener("change", async (event) => {
   const target = event.target;
