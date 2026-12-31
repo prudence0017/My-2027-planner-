@@ -134,6 +134,18 @@
         </details>
       </section>
 
+      <section id="view-overview" class="view">
+        <div class="page-intro"><p class="eyebrow">YOUR 2027 AT A GLANCE</p><h1>Are you<br><em>doing it?</em></h1></div>
+        <section class="panel"><p class="eyebrow">TODAY</p><h2>Tick what you did</h2><div id="dashToday"></div></section>
+        <section class="panel"><p class="eyebrow">Q1 FORECAST</p><h2>Chance of hitting each goal</h2><p id="dashForecastNote" class="muted small"></p><div id="dashForecast"></div><div id="dashCounters"></div><details><summary>Add a goal</summary><form id="dashGoalForm" class="dash-form"><label>Habit<select id="dashHabitChoice"></select></label><label>On<select id="dashDays"><option value="daily">Every day</option><option value="monthu">Monday to Thursday</option><option value="monthusat">Mon to Thu and Saturday</option><option value="weekdays">Monday to Friday</option></select></label><label>Target days by 31 March<input id="dashTarget" type="number" min="1" max="90" inputmode="numeric" required></label><button class="secondary-button">Add goal</button></form></details></section>
+        <section class="panel"><p class="eyebrow">ANTI-GOALS</p><h2>What 2027 must not become</h2><div id="dashAntiGoals"></div><details><summary>Add an anti-goal</summary><form id="dashAntiGoalForm" class="dash-form"><label>Must not happen<input id="dashAntiGoal" maxlength="120" required></label><label>Guardrail<input id="dashGuard" maxlength="160"></label><button class="secondary-button">Add anti-goal</button></form></details></section>
+        <section class="panel"><p class="eyebrow">ANTI-HABITS</p><h2>Catch the slip</h2><div id="dashAntiHabits"></div><form id="dashAntiHabitForm" class="dash-add"><input id="dashAntiHabit" maxlength="80" aria-label="Habit to stop" placeholder="A habit to stop"><button class="secondary-button">Add</button></form></section>
+        <section class="panel"><p class="eyebrow">THIS WEEK</p><h2>Execution</h2><div id="dashWeek"></div></section>
+        <section class="panel"><p class="eyebrow">YEAR TO DATE</p><h2>The year so far</h2><div id="dashYear"></div></section>
+        <section class="panel"><p class="eyebrow">QUARTERS</p><h2>Where you are headed</h2><div id="dashQuarters"></div></section>
+        <section class="panel"><p class="muted small">Have a setup file? Loading it adds goals and guardrails without replacing anything.</p><label class="file-label">Load setup file<input id="dashSetupFile" type="file" accept="application/json"></label></section>
+      </section>
+
       <section id="view-week" class="view">
         <div class="page-intro"><p class="eyebrow">WEEKLY PLANNING · <span id="weekRange"></span></p><h1>Make room for<br><em>what matters.</em></h1><p class="muted">A short list, a clear head, and a little breathing room.</p></div>
         <section class="panel">
@@ -221,6 +233,7 @@
 
     <nav class="bottom-nav" aria-label="Main navigation">
       <button class="nav-item selected" data-view="today"><span>⌂</span>Home</button>
+      <button class="nav-item" data-view="overview"><span>◎</span>Overview</button>
       <button class="nav-item" data-view="week"><span>▦</span>Week</button>
       <button class="nav-item" data-view="quarter"><span>◷</span>Goals</button>
       <button class="nav-item" data-view="progress"><span>◉</span>Habits</button>
@@ -260,5 +273,6 @@
   </dialog>
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
+  <script src="dashboard.js"></script>
 </body>
 </html>
