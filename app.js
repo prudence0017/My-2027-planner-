@@ -1006,17 +1006,21 @@ function renderJournal() {
       <div><strong>${escapeHtml(entry.title || entry.type)}</strong>
         <span class="task-meta">${escapeHtml(entry.type)} · ${escapeHtml(entry.date)}</span>
         <p>${escapeHtml(entry.body)}</p>
+        ${entry.audioId ? `<audio controls preload="metadata" data-audio="${escapeHtml(entry.audioId)}"></audio>` : ""}
       </div>
       <button class="delete-btn" data-journal="${escapeHtml(entry.id)}" aria-label="Delete journal entry">×</button>
     </div>`).join("") : '<p class="muted small">Your reflections will appear here.</p>';
   document.querySelectorAll("[data-journal]").forEach((button) => {
     button.addEventListener("click", () => {
       if (!window.confirm("Delete this journal entry?")) return;
+      const audioId = data.journal.find((entry) => entry.id === button.dataset.journal)?.audioId;
+      if (audioId) deleteAudio(audioId).catch((error) => console.error("Could not delete the recording.", error));
       data.journal = data.journal.filter((entry) => entry.id !== button.dataset.journal);
       persist();
       renderJournal();
     });
   });
+  if (typeof loadRecordings === "function") loadRecordings();
 }
 
 function renderCompass() {
@@ -1366,8 +1370,16 @@ el("quarterOverview").addEventListener("click", (event) => {
 
 const dialog = el("backupDialog");
 el("closeDialog").addEventListener("click", () => dialog.close());
-el("exportBtn").addEventListener("click", () => {
-  const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+el("exportBtn").addEventListener("click", async () => {
+  let recordings;
+  try {
+    recordings = await recordingsForBackup();
+  } catch (error) {
+    console.error("Could not read recordings.", error);
+    toast("Could not include recordings. Try the export again.");
+    return;
+  }
+  const blob = new Blob([JSON.stringify({ ...data, recordings }, null, 2)], { type: "application/json" });
   const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
@@ -1390,6 +1402,8 @@ el("importFile").addEventListener("change", async (event) => {
       throw new Error("The selected file is not a planner backup.");
     }
     if (!window.confirm("Restore this backup? It will replace the planner data on this device.")) return;
+    await restoreRecordings(imported.recordings);
+    delete imported.recordings;
     data = normalize(imported);
     persist();
     window.location.reload();
@@ -1403,6 +1417,7 @@ el("importFile").addEventListener("change", async (event) => {
 el("clearBtn").addEventListener("click", () => {
   if (!window.confirm("Permanently delete all The Steward data on this device? Export a backup first if you may need it.")) return;
   localStorage.removeItem(KEY);
+  indexedDB.deleteDatabase("thesteward.audio");
   data = blank();
   persist();
   window.location.reload();

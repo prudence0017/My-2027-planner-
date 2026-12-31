@@ -573,3 +573,6 @@ input, textarea, select { font-size: 16px; }
 .dash-months .level-3 { background: var(--forest); }
 .dash-months .today { outline: 2px solid var(--coral); }
 .dash-text { white-space: pre-line; overflow-wrap: anywhere; margin: 6px 0; }
+#recordButton { display: block; width: 100%; margin-top: 10px; }
+.journal-entry > div { flex: 1; min-width: 0; }
+.journal-entry audio { display: block; width: 100%; margin-top: 8px; }

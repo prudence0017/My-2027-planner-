@@ -203,6 +203,8 @@
           <label>Title<input id="journalTitle" placeholder="A thought worth keeping"></label>
           <label>Your entry<textarea id="journalBody" rows="7" placeholder="Write freely…"></textarea></label>
           <button class="primary-button" id="saveJournal">Save entry</button>
+          <button class="secondary-button" id="recordButton" type="button">🎙 Record voice entry</button>
+          <p class="muted small">Tap to start, tap again to save. Up to 10 minutes. Recordings stay on this phone and are included in your backup file.</p>
         </section>
         <section class="panel"><p class="eyebrow">YOUR RECORD</p><h2>Previous entries</h2><div id="journalList"></div></section>
       </section>
@@ -275,5 +277,6 @@
   <div id="toast" role="status" aria-live="polite"></div>
   <script src="app.js"></script>
   <script src="dashboard.js"></script>
+  <script src="voice.js"></script>
 </body>
 </html>

@@ -1,5 +1,5 @@
-const CACHE = "the-steward-shell-v14";
-const FILES = ["./", "./index.html", "./styles.css", "./app.js", "./dashboard.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-180.png", "./icons/icon-512.png"];
+const CACHE = "the-steward-shell-v15";
+const FILES = ["./", "./index.html", "./styles.css", "./app.js", "./dashboard.js", "./voice.js", "./manifest.webmanifest", "./icons/icon.svg", "./icons/icon-180.png", "./icons/icon-512.png"];
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE).then((cache) => cache.addAll(FILES)).then(() => self.skipWaiting()));
