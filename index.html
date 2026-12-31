@@ -61,6 +61,10 @@
           <div id="routineList"></div>
         </section>
 
+        <section class="panel" id="homeTicks"><p class="eyebrow">TICK AS YOU GO</p><h2>What did you do?</h2><div id="dashToday" class="dash-ticks"></div><div id="dashSlips" class="dash-slips"></div></section>
+
+        <section class="panel"><p class="eyebrow">Q1 FORECAST</p><h2>Are you doing it?</h2><div id="dashSummary"></div><button type="button" class="secondary-button" data-open-view="overview">See full overview</button></section>
+
         <section class="panel morning-panel" aria-labelledby="morningTitle">
           <p class="eyebrow">TODAY'S FOCUS</p>
           <h2 id="morningTitle">What matters most?</h2>
@@ -135,8 +139,8 @@
       </section>
 
       <section id="view-overview" class="view">
+        <button type="button" class="text-button" data-open-view="today">← Home</button>
         <div class="page-intro"><p class="eyebrow">YOUR 2027 AT A GLANCE</p><h1>Are you<br><em>doing it?</em></h1></div>
-        <section class="panel"><p class="eyebrow">TODAY</p><h2>Tick what you did</h2><div id="dashToday"></div></section>
         <section class="panel"><p class="eyebrow">Q1 FORECAST</p><h2>Chance of hitting each goal</h2><p id="dashForecastNote" class="muted small"></p><div id="dashForecast"></div><div id="dashCounters"></div><details><summary>Add a goal</summary><form id="dashGoalForm" class="dash-form"><label>Habit<select id="dashHabitChoice"></select></label><label>On<select id="dashDays"><option value="daily">Every day</option><option value="monthu">Monday to Thursday</option><option value="monthusat">Mon to Thu and Saturday</option><option value="weekdays">Monday to Friday</option></select></label><label>Target days by 31 March<input id="dashTarget" type="number" min="1" max="90" inputmode="numeric" required></label><button class="secondary-button">Add goal</button></form></details></section>
         <section class="panel"><p class="eyebrow">ANTI-GOALS</p><h2>What 2027 must not become</h2><div id="dashAntiGoals"></div><details><summary>Add an anti-goal</summary><form id="dashAntiGoalForm" class="dash-form"><label>Must not happen<input id="dashAntiGoal" maxlength="120" required></label><label>Guardrail<input id="dashGuard" maxlength="160"></label><button class="secondary-button">Add anti-goal</button></form></details></section>
         <section class="panel"><p class="eyebrow">ANTI-HABITS</p><h2>Catch the slip</h2><div id="dashAntiHabits"></div><form id="dashAntiHabitForm" class="dash-add"><input id="dashAntiHabit" maxlength="80" aria-label="Habit to stop" placeholder="A habit to stop"><button class="secondary-button">Add</button></form></section>
@@ -233,7 +237,6 @@
 
     <nav class="bottom-nav" aria-label="Main navigation">
       <button class="nav-item selected" data-view="today"><span>⌂</span>Home</button>
-      <button class="nav-item" data-view="overview"><span>◎</span>Overview</button>
       <button class="nav-item" data-view="week"><span>▦</span>Week</button>
       <button class="nav-item" data-view="quarter"><span>◷</span>Goals</button>
       <button class="nav-item" data-view="progress"><span>◉</span>Habits</button>

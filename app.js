@@ -241,7 +241,14 @@ let routineInterval = null;
 
 function setRoutine(key, step, done) {
   day(key).routine = { ...day(key).routine, [step]: done };
+  // The routine's Prayer tick and the "Morning prayer" habit are the same thing.
+  const habit = step === "prayer" && data.habits.find((item) => item.name === "Morning prayer");
+  if (habit) habit.days = done ? [...new Set([...(habit.days || []), key])] : (habit.days || []).filter((value) => value !== key);
   persist();
+}
+
+function matchRoutine(habit, key) {
+  if (habit.name === "Morning prayer") day(key).routine = { ...day(key).routine, prayer: habit.days.includes(key) };
 }
 
 function routineLabel(step) {
@@ -251,6 +258,8 @@ function routineLabel(step) {
 }
 
 function renderRoutine() {
+  const prayer = data.habits.find((item) => item.name === "Morning prayer");
+  if (prayer?.days?.includes(selectedDate) && !day().routine?.prayer) day().routine = { ...day().routine, prayer: true };
   const complete = new Set(Object.keys(data.days).filter((key) => routineSteps.every(([step]) => data.days[key].routine?.[step])));
   const streak = habitStreak(complete);
   el("routineStreak").textContent = streak ? `${streak}-day streak` : "Finish all three to start a streak.";
@@ -439,6 +448,7 @@ function renderToday() {
   document.querySelectorAll(".empty-add-task").forEach((button) => button.addEventListener("click", openTaskDialog));
   renderBrainBoard();
   renderSchedule();
+  if (typeof renderHomeDash === "function") renderHomeDash();
 }
 
 function renderDateStrip() {
@@ -953,6 +963,7 @@ function renderProgress() {
       const key = button.dataset.habitDay;
       const days = Array.isArray(habit.days) ? habit.days : [];
       habit.days = days.includes(key) ? days.filter((value) => value !== key) : [...days, key];
+      matchRoutine(habit, key);
       persist();
       renderProgress();
     });
@@ -966,6 +977,7 @@ function renderProgress() {
       habit.days = checkbox.checked
         ? [...new Set([...habit.days, today])]
         : habit.days.filter((key) => key !== today);
+      matchRoutine(habit, today);
       persist();
       renderProgress();
     });

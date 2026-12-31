@@ -78,6 +78,32 @@ function minutesLabel(minutes) {
   return minutes >= 60 ? `${Math.floor(minutes / 60)}h ${minutes % 60}m` : `${minutes}m`;
 }
 
+function percentLabel(probability) {
+  return probability > 0.99 ? ">99%" : probability < 0.01 ? "<1%" : `${Math.round(probability * 100)}%`;
+}
+
+// Home: today's ticks, slips and a short forecast.
+function renderHomeDash() {
+  const settings = dash();
+  const today = dateKey(new Date());
+  const future = selectedDate > today;
+  const names = [...new Set(settings.goals.flatMap((goal) => goal.habits).concat(data.habits.map((habit) => habit.name)))]
+    .filter((name) => name !== "Morning prayer");
+  el("dashToday").innerHTML = names.map((name) => {
+    const habit = data.habits.find((item) => item.name === name);
+    return habit ? `<label class="dash-check"><input type="checkbox" data-dash-habit="${escapeHtml(habit.id)}" ${habit.days?.includes(selectedDate) ? "checked" : ""} ${future ? "disabled" : ""}><span>${escapeHtml(name)}</span></label>` : "";
+  }).join("") || '<p class="muted small">Your habits appear here. Open the full overview to load your setup file.</p>';
+  el("dashSlips").innerHTML = settings.antiHabits.length ? '<p class="eyebrow dash-sub">SLIPPED? TAP IT</p>' + settings.antiHabits.map((item, index) => {
+    const slipped = (item.slips || []).includes(selectedDate);
+    return `<button type="button" class="dash-chip" data-slip="${index}" aria-pressed="${slipped}" ${future ? "disabled" : ""}>${escapeHtml(item.name)}</button>`;
+  }).join("") : "";
+  el("dashSummary").innerHTML = settings.goals.length ? settings.goals.map((goal) => {
+    const figures = goalFigures(goal, today);
+    return `<div class="dash-line dash-row"><span>${escapeHtml(goal.name)}</span><strong>${figures.need <= 0 ? "Done" : percentLabel(figures.probability)}</strong></div>`;
+  }).join("") + (today < YEAR_START ? '<p class="muted small">Starting estimates until you log real days.</p>' : "")
+    : '<p class="muted small">No goals yet.</p>';
+}
+
 function renderDashboard() {
   const settings = dash();
   const today = dateKey(new Date());
@@ -96,14 +122,9 @@ function renderDashboard() {
     ${tile("Focus time", minutesLabel(figures.focus), "logged")}
   </div>`;
 
-  el("dashToday").innerHTML = goalNames.length ? goalNames.map((name) => {
-    const habit = data.habits.find((item) => item.name === name);
-    return habit ? `<label class="dash-check"><input type="checkbox" data-dash-habit="${escapeHtml(habit.id)}" ${habit.days?.includes(today) ? "checked" : ""}><span>${escapeHtml(name)}</span></label>` : "";
-  }).join("") : '<p class="muted small">Add a goal below, or load your setup file, and tick it off here.</p>';
-
   el("dashForecast").innerHTML = settings.goals.length ? settings.goals.map((goal, index) => {
     const figures = goalFigures(goal, today);
-    const percent = figures.probability > 0.99 ? ">99%" : figures.probability < 0.01 ? "<1%" : `${Math.round(figures.probability * 100)}%`;
+    const percent = percentLabel(figures.probability);
     const [verdict, tone] = figures.need <= 0 ? ["Done", "good"] : !(figures.hits + figures.misses) ? ["Starting estimate", "warn"] : figures.probability >= 0.7 ? ["On course", "good"] : figures.probability >= 0.35 ? ["Could go either way", "warn"] : ["Unlikely at this pace", "bad"];
     const detail = figures.missing ? "A habit for this goal was deleted. Remove the goal and add it again."
       : figures.need <= 0 ? "Target reached."
@@ -200,25 +221,40 @@ function saveDashboard() {
 
 renderers.overview = renderDashboard;
 
+function toggleSlip(index, key) {
+  const item = dash().antiHabits[index];
+  item.slips = item.slips || [];
+  item.slips = item.slips.includes(key) ? item.slips.filter((value) => value !== key) : [...item.slips, key];
+}
+
+el("homeTicks").addEventListener("change", (event) => {
+  const habit = data.habits.find((item) => item.id === event.target.dataset.dashHabit);
+  if (!habit) return;
+  habit.days = (habit.days || []).filter((key) => key !== selectedDate);
+  if (event.target.checked) habit.days.push(selectedDate);
+  persist();
+  renderHomeDash();
+});
+el("homeTicks").addEventListener("click", (event) => {
+  const chip = event.target.closest("[data-slip]");
+  if (!chip) return;
+  toggleSlip(Number(chip.dataset.slip), selectedDate);
+  persist();
+  renderHomeDash();
+});
+
 el("view-overview").addEventListener("change", async (event) => {
   const target = event.target;
-  if (target.dataset.dashHabit) {
-    const habit = data.habits.find((item) => item.id === target.dataset.dashHabit);
-    const today = dateKey(new Date());
-    habit.days = (habit.days || []).filter((key) => key !== today);
-    if (target.checked) habit.days.push(today);
+  if (target.id !== "dashSetupFile" || !target.files[0]) return;
+  try {
+    mergeSetup(JSON.parse(await target.files[0].text()));
     saveDashboard();
-  } else if (target.id === "dashSetupFile" && target.files[0]) {
-    try {
-      mergeSetup(JSON.parse(await target.files[0].text()));
-      saveDashboard();
-      toast("Setup added. Your entries are unchanged.");
-    } catch (error) {
-      console.error("Could not load the setup file.", error);
-      toast("That is not a dashboard setup file");
-    }
-    target.value = "";
+    toast("Setup added. Your entries are unchanged.");
+  } catch (error) {
+    console.error("Could not load the setup file.", error);
+    toast("That is not a dashboard setup file");
   }
+  target.value = "";
 });
 
 el("view-overview").addEventListener("click", (event) => {
@@ -232,10 +268,7 @@ el("view-overview").addEventListener("click", (event) => {
   } else if (broken) {
     settings.antiGoals[broken].broken = !settings.antiGoals[broken].broken;
   } else if (slip) {
-    const item = settings.antiHabits[slip];
-    const today = dateKey(new Date());
-    item.slips = item.slips || [];
-    item.slips = item.slips.includes(today) ? item.slips.filter((key) => key !== today) : [...item.slips, today];
+    toggleSlip(Number(slip), dateKey(new Date()));
   } else if (count) {
     settings.counters[count].have = Math.max(0, settings.counters[count].have + Number(step));
   } else return;
@@ -270,3 +303,4 @@ el("dashAntiHabitForm").addEventListener("submit", (event) => {
   event.target.reset();
   saveDashboard();
 });
+renderHomeDash();
