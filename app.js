@@ -236,7 +236,7 @@ function renderWeekEvidence() {
   el("weekEvidence").textContent = `This week: ${done} ${done === 1 ? "task" : "tasks"} done, ${focusMinutes(days)} minutes of focus logged.`;
 }
 
-const routineSteps = [["prayer", "Prayer"], ["learning", "Learning or reading"], ["planning", "Planning or execution"]];
+const routineSteps = [["prayer", "Prayer"], ["learning", "Learning or reading"], ["planning", "Exercise"]];
 let routineInterval = null;
 
 function setRoutine(key, step, done) {
